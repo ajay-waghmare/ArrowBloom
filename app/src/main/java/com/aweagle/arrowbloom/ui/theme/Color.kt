@@ -49,11 +49,17 @@ object Palettes {
     val DUSK = GardenPalette(Color(0xFFEDE7FA), Color(0xFFFCFBFF), Color(0xFF6A3FC4), petals = listOf(Color(0xFFA77BFF), PetalPink, PetalGold))
     val AURORA = GardenPalette(Color(0xFFE0F4F1), Color(0xFFFAFEFD), Color(0xFF0B7C75), petals = listOf(Color(0xFF2FD1C4), Color(0xFF8BE36B), PetalGold))
     val INFINITE = GardenPalette(Color(0xFFE9EDF8), Color(0xFFFBFCFE), Color(0xFF3049D8), petals = listOf(Color(0xFF6E86FF), PetalPink, PetalGold))
+    val SAKURA = GardenPalette(Color(0xFFFDE8EF), Color(0xFFFFFBFD), Color(0xFFB52B65), petals = listOf(PetalPink, Color(0xFFFF6B9E), PetalGold))
+    val BAMBOO = GardenPalette(Color(0xFFE4F2E7), Color(0xFFFAFDFA), Color(0xFF1F6E43), petals = listOf(Color(0xFF4CAF50), Color(0xFFA5D6A7), PetalGold))
+    val TERRACOTTA = GardenPalette(Color(0xFFFAECE6), Color(0xFFFFFCFA), Color(0xFFAE4322), petals = listOf(Color(0xFFE07A5F), PetalGold, PetalPink))
+    val LAVENDER = GardenPalette(Color(0xFFEFEAF9), Color(0xFFFCFBFE), Color(0xFF5E3AA8), petals = listOf(Color(0xFF9C7CE3), PetalPink, PetalGold))
+    val AMBER = GardenPalette(Color(0xFFFDF3DC), Color(0xFFFFFDF8), Color(0xFFA45B0A), petals = listOf(Color(0xFFF59E0B), PetalPink, Color(0xFFFDE68A)))
+    val MOONLIGHT = GardenPalette(Color(0xFFE5ECF6), Color(0xFFFAFBFD), Color(0xFF2B4C7E), petals = listOf(Color(0xFF60A5FA), Color(0xFFA5B4FC), PetalGold))
 
-    val ALL = listOf(MEADOW, ORCHARD, LAGOON, DUSK, AURORA, INFINITE)
+    val ALL = listOf(MEADOW, ORCHARD, LAGOON, DUSK, AURORA, SAKURA, BAMBOO, TERRACOTTA, LAVENDER, AMBER, MOONLIGHT, INFINITE)
 
     /** The Daily Bloom has its own look so it never feels like "just another level". */
     val DAILY = GardenPalette(Color(0xFFFCE6EF), Color(0xFFFFFBFD), Color(0xFFC23468), petals = listOf(PetalPink, Color(0xFFFF5C93), PetalGold))
 
-    fun forGarden(index: Int): GardenPalette = ALL[index.coerceIn(0, ALL.lastIndex)]
+    fun forGarden(index: Int): GardenPalette = ALL[Math.floorMod(index, ALL.size)]
 }

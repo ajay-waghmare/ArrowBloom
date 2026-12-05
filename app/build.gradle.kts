@@ -23,13 +23,17 @@ android {
         applicationId = "com.aweagle.arrowbloom"
         minSdk = 26
         targetSdk = 36
-        // 1 = 1.0.0, the launch build. A versionCode can never be reused on Play.
-        versionCode = 4
-        versionName = "1.0.0"
+        // 1 = 1.0.0 launch series; 5 = 1.0.1 offline-safe 2,000-level engagement update for closed testers.
+        versionCode = 5
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
+        // 1.0.1 ships 100% offline with zero ad/analytics/billing SDKs so Play Data Safety & No-Ads remain intact during closed testing.
+        buildConfigField("boolean", "ADS_ENABLED", "false")
+        buildConfigField("boolean", "ANALYTICS_ENABLED", "false")
+        buildConfigField("boolean", "BILLING_ENABLED", "false")
         buildConfigField("String", "STORE_URL", "\"https://play.google.com/store/apps/details?id=com.aweagle.arrowbloom\"")
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://ajay-waghmare.github.io/app-policy/arrow-bloom-privacy.html\"")
     }
@@ -87,6 +91,7 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = true
+        disable += "MissingTranslation"
     }
 }
 

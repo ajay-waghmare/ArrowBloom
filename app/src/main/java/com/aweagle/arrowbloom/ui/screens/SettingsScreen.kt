@@ -16,14 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.StarRate
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +71,40 @@ fun SettingsScreen(state: GameUiState, vm: GameViewModel) {
                 ToggleRow(Icons.Filled.MusicNote, stringResource(R.string.music), state.musicOn) { vm.toggleMusic() }
                 ToggleRow(Icons.Filled.Vibration, stringResource(R.string.haptics), state.hapticsOn) { vm.toggleHaptics() }
 
+                if (BuildConfig.ANALYTICS_ENABLED || BuildConfig.ADS_ENABLED) {
+                    Spacer(Modifier.height(16.dp))
+                    SectionLabel(stringResource(R.string.section_reminders))
+                    ToggleRow(Icons.Filled.Notifications, stringResource(R.string.daily_reminders), state.notificationsOn && state.systemNotificationsAllowed) {
+                        if (!state.systemNotificationsAllowed) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(SystemSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(SystemSettings.EXTRA_APP_PACKAGE, context.packageName)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        } else {
+                            vm.toggleNotifications()
+                        }
+                    }
+                    if (!state.systemNotificationsAllowed) {
+                        Text(
+                            stringResource(R.string.notif_blocked_hint),
+                            color = Color(0xFFE5484D),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).clickable {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(SystemSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(SystemSettings.EXTRA_APP_PACKAGE, context.packageName)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(16.dp))
                 SectionLabel(stringResource(R.string.section_help))
                 ActionRow(Icons.Filled.School, stringResource(R.string.how_to_play)) { vm.feedback.tap(); showHowTo = true }
@@ -100,14 +137,16 @@ fun SettingsScreen(state: GameUiState, vm: GameViewModel) {
                 }
 
                 Spacer(Modifier.height(20.dp))
-                Text(
-                    stringResource(R.string.offline_note),
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
+                if (!BuildConfig.ANALYTICS_ENABLED && !BuildConfig.ADS_ENABLED) {
+                    Text(
+                        stringResource(R.string.offline_note),
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(
                     stringResource(R.string.version_footer, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                     color = TextSecondary,

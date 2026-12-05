@@ -1,23 +1,35 @@
 package com.aweagle.arrowbloom.ui
 
+import android.app.Activity
 import android.app.Application
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aweagle.arrowbloom.BuildConfig
 import com.aweagle.arrowbloom.R
+import com.aweagle.arrowbloom.achievement.AchievementState
+import com.aweagle.arrowbloom.achievement.Achievements
 import com.aweagle.arrowbloom.analytics.Analytics
-import com.aweagle.arrowbloom.analytics.NoOpAnalytics
-import com.aweagle.arrowbloom.audio.Feedback
-import com.aweagle.arrowbloom.audio.MusicEngine
+import com.aweagle.arrowbloom.cosmetics.ArrowStyle
+import com.aweagle.arrowbloom.cosmetics.ArrowStyles
 import com.aweagle.arrowbloom.daily.DailyBloom
+import com.aweagle.arrowbloom.data.Economy
 import com.aweagle.arrowbloom.data.Prefs
 import com.aweagle.arrowbloom.data.RunCodec
 import com.aweagle.arrowbloom.data.RunMode
 import com.aweagle.arrowbloom.data.SavedRun
 import com.aweagle.arrowbloom.data.StreakRules
+import com.aweagle.arrowbloom.engagement.NotifCardRules
+import com.aweagle.arrowbloom.engagement.QuestProgress
+import com.aweagle.arrowbloom.engagement.QuestType
+import com.aweagle.arrowbloom.engagement.Quests
+import com.aweagle.arrowbloom.engagement.ReviewPrompter
+import com.aweagle.arrowbloom.engagement.ReviewRules
+import com.aweagle.arrowbloom.engagement.WinBackScheduler
 import com.aweagle.arrowbloom.engine.Arrow
+import com.aweagle.arrowbloom.engine.ArrowState
 import com.aweagle.arrowbloom.engine.Board
+import com.aweagle.arrowbloom.engine.CollisionDetector
 import com.aweagle.arrowbloom.engine.Difficulty
 import com.aweagle.arrowbloom.engine.GameEngine
 import com.aweagle.arrowbloom.engine.Gardens
@@ -25,9 +37,21 @@ import com.aweagle.arrowbloom.engine.PuzzleGenerator
 import com.aweagle.arrowbloom.engine.PuzzleStats
 import com.aweagle.arrowbloom.engine.Scoring
 import com.aweagle.arrowbloom.engine.TapResult
+import com.aweagle.arrowbloom.audio.Feedback
+import com.aweagle.arrowbloom.audio.MusicEngine
+import com.aweagle.arrowbloom.monetize.AdHost
+import com.aweagle.arrowbloom.monetize.AdsConfig
+import com.aweagle.arrowbloom.monetize.BillingHost
+import com.aweagle.arrowbloom.monetize.LuckyChestTimer
+import com.aweagle.arrowbloom.monetize.NoOpAdHost
+import com.aweagle.arrowbloom.monetize.NoOpBillingHost
+import com.aweagle.arrowbloom.monetize.StorePack
 import com.aweagle.arrowbloom.ui.components.bumpDurationMs
 import com.aweagle.arrowbloom.ui.theme.GardenPalette
 import com.aweagle.arrowbloom.ui.theme.Palettes
+import com.aweagle.arrowbloom.update.InAppUpdateHost
+import com.aweagle.arrowbloom.update.NoOpInAppUpdateHost
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,17 +59,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
-enum class Screen { HOME, GAME, SETTINGS }
+enum class Screen { HOME, GARDENS, CALENDAR, QUESTS, SHOP, GAME, SETTINGS }
 
-/** An arrow left the board; the canvas slides it out along its line and blooms the exit. */
 data class EscapeEvent(val seq: Long, val arrow: Arrow, val combo: Int)
-
-/** A wrong tap: the arrow slides [freeSteps] cells, bumps [blockerId] and comes back. */
 data class BlockedEvent(val seq: Long, val arrowId: Int, val blockerId: Int, val freeSteps: Int)
 
-/** The card shown when a board is cleared. */
 data class Outcome(
     val mode: RunMode,
     val level: Int,
@@ -53,23 +76,25 @@ data class Outcome(
     val heartsLost: Int,
     val hintsUsed: Int,
     val isNewBest: Boolean,
+    val coinsEarned: Int = 0,
+    val coinsDoubled: Boolean = false,
     val dailyNumber: Int = 0,
     val streak: Int = 0,
     val usedShield: Boolean = false,
     val shareText: String? = null,
 )
 
-/** Immutable snapshot the whole UI renders from. */
 data class GameUiState(
     val screen: Screen = Screen.HOME,
-    // the run on screen
     val mode: RunMode = RunMode.LEVEL,
     val board: Board = Board.empty(6, 5),
-    /** Changes whenever a new board starts, so the canvas drops animations of the old one. */
     val boardSeq: Long = 0,
     val palette: GardenPalette = Palettes.MEADOW,
+    val arrowStyle: ArrowStyle = ArrowStyles.INK,
     val level: Int = 1,
     @StringRes val gardenNameRes: Int = R.string.garden_meadow,
+    val gardenIndex: Int = 0,
+    val gardenTier: Int = 1,
     val gardenPosition: Int = 1,
     val gardenSize: Int = Gardens.LEVELS_PER_GARDEN,
     val dailyNumber: Int = 0,
@@ -77,22 +102,38 @@ data class GameUiState(
     val totalArrows: Int = 0,
     val remainingArrows: Int = 0,
     val heartsLeft: Int = Scoring.MAX_HEARTS,
+    val maxHeartsThisRun: Int = Scoring.MAX_HEARTS,
+    val combo: Int = 0,
     val failed: Boolean = false,
+    val canRevive: Boolean = false,
+    val revivesUsed: Int = 0,
+    val maxRevives: Int = 3,
+    val adBusy: Boolean = false,
+    val showHintOfferDialog: Boolean = false,
+    val isLoadingBoard: Boolean = false,
     val hintArrowId: Int? = null,
     val hintsRemaining: Int = HINTS_PER_BOARD,
+    val hintBank: Int = 2,
     val showGrid: Boolean = false,
     val escapeEvent: EscapeEvent? = null,
     val blockedEvent: BlockedEvent? = null,
     val outcome: Outcome? = null,
     @StringRes val coachTextRes: Int? = null,
-    // home
+    val guidedArrowId: Int? = null,
+    // economy & hub
+    val coins: Int = 100,
+    val unlockedStyles: Set<String> = setOf("INK"),
+    val selectedStyleId: String = "INK",
     val currentLevel: Int = 1,
     val highestCleared: Int = 0,
     val hasSavedRun: Boolean = false,
     val savedRunMode: RunMode? = null,
     val savedRunLevel: Int = 1,
+    val bestStars: Map<Int, Int> = emptyMap(),
+    val claimedChests: Set<String> = emptySet(),
     val gardenStars: Int = 0,
     val gardenMaxStars: Int = Gardens.LEVELS_PER_GARDEN * Scoring.MAX_STARS,
+    val dailyHistory: Map<Long, Int> = emptyMap(),
     val dailyDoneToday: Boolean = false,
     val dailyStarsToday: Int = 0,
     val dailyBlockedToday: Int = 0,
@@ -105,10 +146,27 @@ data class GameUiState(
     val perfectClears: Int = 0,
     val bestCombo: Int = 0,
     val arrowsEscaped: Int = 0,
+    val totalRevivesUsed: Int = 0,
+    val quests: List<QuestProgress> = emptyList(),
+    val achievements: List<AchievementState> = emptyList(),
+    val luckyChestReady: Boolean = true,
+    val luckyChestRemainingMs: Long = 0L,
+    // monetization / lifecycle / cards
+    val rewardedReady: Boolean = false,
+    val adsRemoved: Boolean = false,
+    val billingAvailable: Boolean = false,
+    val removeAdsPrice: String? = null,
+    val storePacks: List<StorePack> = emptyList(),
+    val updateAvailable: Boolean = false,
+    val updateDownloaded: Boolean = false,
+    val showHomeRateCard: Boolean = false,
+    val showNotifCard: Boolean = false,
     // settings
     val soundOn: Boolean = true,
     val musicOn: Boolean = true,
     val hapticsOn: Boolean = true,
+    val notificationsOn: Boolean = true,
+    val systemNotificationsAllowed: Boolean = true,
     // one-shot
     val toast: String? = null,
     val toastSeq: Long = 0,
@@ -119,9 +177,15 @@ const val HINTS_PER_BOARD = 3
 class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = Prefs(app)
-    private val analytics: Analytics = NoOpAnalytics
+    private val adsConfig = AdsConfig()
+    val analytics: Analytics = Analytics.create(app)
     val music = MusicEngine()
     val feedback = Feedback(app) { prefs.hapticsOn }
+    val reviewPrompter = ReviewPrompter(app)
+
+    val adHost: AdHost = NoOpAdHost
+    val billingHost: BillingHost = NoOpBillingHost
+    val updateHost: InAppUpdateHost = NoOpInAppUpdateHost
 
     private var engine: GameEngine? = null
     private var mode: RunMode = RunMode.LEVEL
@@ -130,65 +194,121 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var seq = 0L
     private var boardSeq = 0L
     private var hintJob: Job? = null
+    private var loadJob: Job? = null
     private var inForeground = false
     private var settingsFrom: Screen = Screen.HOME
+    private var activityRef: Activity? = null
     private var dailyArrowsCache: Pair<Long, Int>? = null
+    private var prefetchedLevel: Triple<Int, Board, Difficulty>? = null
 
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     init {
+        val today = LocalDate.now().toEpochDay()
+        if (prefs.firstOpenDay <= 0L) prefs.firstOpenDay = today
+        prefs.sessionCount += 1
         music.setMusicOn(prefs.musicOn)
         music.setSoundOn(prefs.soundOn)
+
+        adHost.onRewardedReadyChanged = { ready ->
+            _uiState.update { it.copy(rewardedReady = ready) }
+        }
+
         restoreSavedRun()
         _uiState.update {
-            refreshHome(it).copy(soundOn = prefs.soundOn, musicOn = prefs.musicOn, hapticsOn = prefs.hapticsOn, showGrid = prefs.gridOn)
+            refreshHome(it).copy(
+                soundOn = prefs.soundOn,
+                musicOn = prefs.musicOn,
+                hapticsOn = prefs.hapticsOn,
+                showGrid = prefs.gridOn,
+                notificationsOn = prefs.notificationsOn,
+                adsRemoved = prefs.adsRemoved,
+                rewardedReady = adHost.rewardedReady,
+            )
         }
     }
 
-    // ----- lifecycle ---------------------------------------------------------------
+    // ----- activity & lifecycle -----------------------------------------------------------
+
+    fun attachActivity(activity: Activity) {
+        activityRef = activity
+        updateHost.checkForUpdates { avail, downloaded ->
+            if (avail) analytics.event(Analytics.UPDATE_AVAILABLE)
+            _uiState.update { it.copy(updateAvailable = avail, updateDownloaded = downloaded) }
+        }
+    }
+
+    fun detachActivity() {
+        activityRef = null
+    }
 
     fun onForeground() {
         inForeground = true
         music.setPlaying(true)
+        recordPlayHour()
+        val app = getApplication<Application>()
+        val allowed = WinBackScheduler.hasSystemPermission(app)
+        analytics.setUserProperty("push_ready", Analytics.flagString(prefs.notificationsOn && allowed))
+        _uiState.update { refreshHome(it).copy(systemNotificationsAllowed = allowed) }
     }
 
     fun onBackground() {
         inForeground = false
         saveRun()
         music.setPlaying(false)
+        prefs.lastReminderMode = adsConfig.reminderMode()
+        prefs.lastReminderVariant = adsConfig.reminderVariant()
+        WinBackScheduler.reschedule(getApplication(), prefs, analytics)
     }
 
     override fun onCleared() {
         saveRun()
         music.release()
+        updateHost.destroy()
         super.onCleared()
     }
 
-    // ----- navigation ---------------------------------------------------------------
+    private fun recordPlayHour() {
+        val h = Instant.ofEpochMilli(System.currentTimeMillis()).atZone(ZoneId.systemDefault()).hour
+        val list = prefs.playHoursCsv.split(",").mapNotNull { it.trim().toIntOrNull() }.toMutableList()
+        list.add(h)
+        if (list.size > 24) list.removeAt(0)
+        prefs.playHoursCsv = list.joinToString(",")
+    }
+
+    // ----- hub & screen navigation --------------------------------------------------------
+
+    fun selectTab(tab: Screen) {
+        feedback.tap()
+        if (tab == Screen.HOME || tab == Screen.GARDENS || tab == Screen.CALENDAR || tab == Screen.QUESTS || tab == Screen.SHOP) {
+            saveRun()
+            _uiState.update { refreshHome(it.copy(screen = tab)).copy(hintArrowId = null, showHintOfferDialog = false) }
+        }
+    }
 
     fun goHome() {
         saveRun()
-        // Refresh as the Home screen, so Home takes the Journey garden's look, not the board's (e.g. the Daily pink).
-        _uiState.update { refreshHome(it.copy(screen = Screen.HOME)).copy(hintArrowId = null) }
+        _uiState.update { refreshHome(it.copy(screen = Screen.HOME)).copy(hintArrowId = null, showHintOfferDialog = false) }
     }
 
     fun openSettings() {
         settingsFrom = _uiState.value.screen.takeIf { it != Screen.SETTINGS } ?: Screen.HOME
-        _uiState.update { it.copy(screen = Screen.SETTINGS) }
+        _uiState.update { it.copy(screen = Screen.SETTINGS, systemNotificationsAllowed = WinBackScheduler.hasSystemPermission(getApplication())) }
     }
 
-    /** Back from Settings goes where Settings was opened from: Home or the board in play. */
     fun closeSettings() {
-        val back = if (settingsFrom == Screen.GAME && engine != null) Screen.GAME else Screen.HOME
-        _uiState.update { if (back == Screen.GAME) gameState(it).copy(screen = back) else refreshHome(it.copy(screen = back)) }
+        val back = if (settingsFrom == Screen.GAME && engine != null) Screen.GAME else settingsFrom.takeIf { it != Screen.SETTINGS } ?: Screen.HOME
+        _uiState.update {
+            if (back == Screen.GAME) gameState(it).copy(screen = back) else refreshHome(it.copy(screen = back))
+        }
     }
 
-    /** Home's main button: resume the saved run if there is one, else start the current level. */
     fun playOrContinue() {
         val e = engine
         if (e != null && !e.isLevelCompleted && !e.isFailed && _uiState.value.hasSavedRun) {
             _uiState.update { gameState(it).copy(screen = Screen.GAME) }
+            adHost.preloadRewarded("resume_board")
         } else {
             startLevel(prefs.currentLevel)
         }
@@ -196,36 +316,99 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startLevel(level: Int) {
         val lvl = level.coerceAtLeast(1)
-        mode = RunMode.LEVEL
-        engine = GameEngine(PuzzleGenerator.generateLevel(lvl), lvl)
-        analytics.event(Analytics.LEVEL_START, mapOf("level" to lvl))
-        enterGame()
+        loadJob?.cancel()
+        val cached = prefetchedLevel?.takeIf { it.first == lvl }
+        if (cached != null) {
+            prefetchedLevel = null
+            launchBoard(RunMode.LEVEL, lvl, LocalDate.now(), cached.second, cached.third)
+            return
+        }
+        _uiState.update { it.copy(isLoadingBoard = true, screen = Screen.GAME, outcome = null, failed = false) }
+        loadJob = viewModelScope.launch {
+            val (board, diff) = withContext(Dispatchers.Default) {
+                val b = PuzzleGenerator.generateLevel(lvl)
+                b to PuzzleStats.difficultyOf(b)
+            }
+            launchBoard(RunMode.LEVEL, lvl, LocalDate.now(), board, diff)
+        }
     }
 
-    fun startDaily() {
-        dailyDate = LocalDate.now()
-        mode = RunMode.DAILY
-        engine = GameEngine(DailyBloom.board(dailyDate), PuzzleGenerator.DAILY_LEVEL_NUMBER)
-        analytics.event(Analytics.DAILY_START, mapOf("number" to DailyBloom.numberFor(dailyDate)))
-        enterGame()
+    fun startDaily(date: LocalDate = LocalDate.now()) {
+        loadJob?.cancel()
+        _uiState.update { it.copy(isLoadingBoard = true, screen = Screen.GAME, outcome = null, failed = false) }
+        loadJob = viewModelScope.launch {
+            val (board, diff) = withContext(Dispatchers.Default) {
+                val b = DailyBloom.board(date)
+                b to PuzzleStats.difficultyOf(b)
+            }
+            launchBoard(RunMode.DAILY, PuzzleGenerator.DAILY_LEVEL_NUMBER, date, board, diff)
+        }
     }
 
-    private fun enterGame() {
+    fun playArchivedDailyWithAd(date: LocalDate) {
+        val daysMap = prefs.dailyHistory()
+        if (date == LocalDate.now() || daysMap.containsKey(date.toEpochDay())) {
+            startDaily(date)
+            return
+        }
+        watchRewardedVideo("daily_archive") {
+            startDaily(date)
+        }
+    }
+
+    fun playArchivedDailyWithCoins(date: LocalDate) {
+        if (prefs.coins < Economy.DAILY_ARCHIVE_COIN_COST) {
+            toast(getApplication<Application>().getString(R.string.not_enough_coins))
+            return
+        }
+        prefs.coins -= Economy.DAILY_ARCHIVE_COIN_COST
+        startDaily(date)
+    }
+
+    private fun launchBoard(runMode: RunMode, lvl: Int, dDate: LocalDate, board: Board, diff: Difficulty) {
+        mode = runMode
+        dailyDate = dDate
+        difficulty = diff
+        engine = GameEngine(board, lvl)
         hintJob?.cancel()
         boardSeq++
-        difficulty = engine?.let { PuzzleStats.difficultyOf(it.board) } ?: Difficulty.EASY
+        if (runMode == RunMode.LEVEL) {
+            analytics.event(Analytics.LEVEL_START, mapOf("level" to lvl))
+            if (lvl == 1 && !prefs.coached) analytics.event(Analytics.TUTORIAL_BEGIN)
+        } else {
+            analytics.event(Analytics.DAILY_START, mapOf("number" to DailyBloom.numberFor(dDate)))
+        }
+        analytics.event(Analytics.GAME_START, mapOf("mode" to runMode.name, "level" to lvl))
+        prefs.gamesPlayed += 1
+        // Smart Show-Rate Discipline: preload rewarded ONLY when entering active gameplay.
+        adHost.preloadRewarded("game_start")
+        if (runMode == RunMode.LEVEL) prefetchNextLevel(lvl + 1)
+
         saveRun()
-        val coach = if (mode == RunMode.LEVEL && !prefs.coached && engine?.levelNumber == 1) R.string.coach_tap_arrow else null
+        val guided = if (runMode == RunMode.LEVEL && !prefs.coached && lvl == 1) engine?.getHintArrowId() else null
+        val coach = if (runMode == RunMode.LEVEL && !prefs.coached && lvl == 1) R.string.coach_tap_arrow else null
         _uiState.update {
             gameState(it).copy(
                 screen = Screen.GAME,
+                isLoadingBoard = false,
                 hintArrowId = null,
                 hintsRemaining = HINTS_PER_BOARD,
                 escapeEvent = null,
                 blockedEvent = null,
                 outcome = null,
+                showHintOfferDialog = false,
                 coachTextRes = coach,
+                guidedArrowId = guided,
             )
+        }
+    }
+
+    private fun prefetchNextLevel(nextLvl: Int) {
+        if (prefetchedLevel?.first == nextLvl) return
+        viewModelScope.launch(Dispatchers.Default) {
+            val b = PuzzleGenerator.generateLevel(nextLvl)
+            val d = PuzzleStats.difficultyOf(b)
+            prefetchedLevel = Triple(nextLvl, b, d)
         }
     }
 
@@ -236,7 +419,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun replay() {
-        if (mode == RunMode.DAILY) startDaily() else startLevel(engine?.levelNumber ?: prefs.currentLevel)
+        if (mode == RunMode.DAILY) startDaily(dailyDate) else startLevel(engine?.levelNumber ?: prefs.currentLevel)
     }
 
     fun restart() {
@@ -244,7 +427,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         replay()
     }
 
-    // ----- play ------------------------------------------------------------------------
+    // ----- core gameplay & multiple chances ------------------------------------------------
 
     fun onArrowTapped(arrowId: Int) {
         val e = engine ?: return
@@ -264,6 +447,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         prefs.arrowsEscaped += 1
         if (result.combo > prefs.bestCombo) prefs.bestCombo = result.combo
         if (prefs.arrowsEscaped == 1) analytics.event(Analytics.FIRST_ESCAPE)
+
+        bumpQuestProgress(QuestType.ESCAPE_ARROWS, 1, add = true)
+        bumpQuestProgress(QuestType.REACH_COMBO, result.combo, add = false)
+
+        val guided = if (_uiState.value.guidedArrowId != null && e.remainingArrowsCount > 0) e.getHintArrowId() else null
         val coach = when {
             _uiState.value.coachTextRes == null -> null
             e.remainingArrowsCount > 0 -> R.string.coach_keep_going
@@ -274,6 +462,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 escapeEvent = EscapeEvent(seq, result.arrow, result.combo),
                 hintArrowId = if (it.hintArrowId == result.arrow.id) null else it.hintArrowId,
                 coachTextRes = coach,
+                guidedArrowId = guided,
             )
         }
         saveRun()
@@ -305,11 +494,44 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             e.resetBlockedState(id)
             if (engine !== e) return@launch
             if (result.isFailed) {
-                analytics.event(Analytics.LEVEL_FAILED, mapOf("level" to e.levelNumber))
+                analytics.event(Analytics.LEVEL_FAILED, mapOf("level" to e.levelNumber, "revives" to e.revivesUsed))
+                if (e.revivesUsed < adsConfig.maxRevivesPerBoard()) {
+                    analytics.event(Analytics.REVIVE_OFFERED, mapOf("level" to e.levelNumber, "attempt" to e.revivesUsed + 1))
+                }
                 music.setIntensity(0f)
             }
             _uiState.update { gameState(it) }
         }
+    }
+
+    /** Multiple Chances: watch a Rewarded Ad to recover +2 Hearts and keep playing the board! */
+    fun reviveWithAd() {
+        val e = engine ?: return
+        if (!e.isFailed || e.revivesUsed >= adsConfig.maxRevivesPerBoard()) return
+        watchRewardedVideo("revive_hearts") {
+            applyRevive(e, "ad")
+        }
+    }
+
+    /** Alternative coin revive when player prefers spending earned Coins. */
+    fun reviveWithCoins() {
+        val e = engine ?: return
+        if (!e.isFailed || e.revivesUsed >= adsConfig.maxRevivesPerBoard()) return
+        if (prefs.coins < Economy.REVIVE_COIN_COST) {
+            toast(getApplication<Application>().getString(R.string.not_enough_coins))
+            return
+        }
+        prefs.coins -= Economy.REVIVE_COIN_COST
+        applyRevive(e, "coins")
+    }
+
+    private fun applyRevive(e: GameEngine, source: String) {
+        if (!e.revive(GameEngine.REVIVE_HEARTS)) return
+        prefs.totalRevivesUsed += 1
+        saveRun()
+        analytics.event(Analytics.REVIVE_USED, mapOf("level" to e.levelNumber, "source" to source, "attempt" to e.revivesUsed))
+        _uiState.update { refreshHome(gameState(it)) }
+        toast(getApplication<Application>().getString(R.string.revived_toast))
     }
 
     private fun finishBoard(e: GameEngine) {
@@ -319,20 +541,36 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         music.bloomRun()
         music.setIntensity(0f)
         feedback.complete()
+
+        val wasFirstClear = prefs.levelsCleared == 0
         prefs.levelsCleared += 1
-        if (stars == Scoring.MAX_STARS) prefs.perfectClears += 1
-        if (mode == RunMode.LEVEL) prefs.coached = true
+        if (stars == Scoring.MAX_STARS) {
+            prefs.perfectClears += 1
+            bumpQuestProgress(QuestType.PERFECT_CLEARS, 1, add = true)
+        }
+        bumpQuestProgress(QuestType.CLEAR_LEVELS, 1, add = true)
+        if (mode == RunMode.LEVEL && !prefs.coached) {
+            prefs.coached = true
+            analytics.event(Analytics.TUTORIAL_COMPLETE)
+        }
+        if (wasFirstClear) analytics.event(Analytics.FIRST_CLEAR)
         prefs.savedRun = null
+
+        val coinsEarned = Economy.coinsForClear(level, stars, difficulty, mode == RunMode.DAILY)
+        prefs.coins += coinsEarned
 
         val outcome = if (mode == RunMode.LEVEL) {
             val newBest = prefs.recordStars(level, stars)
             if (level > prefs.highestCleared) prefs.highestCleared = level
             if (prefs.currentLevel <= level) prefs.currentLevel = level + 1
-            analytics.event(Analytics.LEVEL_COMPLETE, mapOf("level" to level, "stars" to stars, "blocked" to e.blockedTaps))
-            Outcome(RunMode.LEVEL, level, stars, e.blockedTaps, e.hintsUsed, newBest)
+            analytics.event(Analytics.LEVEL_COMPLETE, mapOf("level" to level, "stars" to stars, "blocked" to e.blockedTaps, "revives" to e.revivesUsed))
+            Outcome(RunMode.LEVEL, level, stars, e.blockedTaps, e.hintsUsed, newBest, coinsEarned = coinsEarned)
         } else {
-            val today = dailyDate.toEpochDay()
-            val advanced = StreakRules.advance(prefs.lastDailyDay, today, prefs.dailyStreak, prefs.streakShieldUsed)
+            val dayEpoch = dailyDate.toEpochDay()
+            prefs.recordDailyHistory(dayEpoch, stars)
+            bumpQuestProgress(QuestType.DAILY_BLOOM, 1, add = false)
+            val isToday = dailyDate == LocalDate.now()
+            val advanced = if (isToday) StreakRules.advance(prefs.lastDailyDay, dayEpoch, prefs.dailyStreak, prefs.streakShieldUsed) else null
             var usedShield = false
             if (advanced != null) {
                 prefs.dailyStreak = advanced.streak
@@ -340,11 +578,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 if (advanced.usedShield) prefs.streakShieldUsed = true
                 usedShield = advanced.usedShield
                 if (advanced.streak > prefs.bestStreak) prefs.bestStreak = advanced.streak
-                prefs.lastDailyDay = today
+                prefs.lastDailyDay = dayEpoch
                 prefs.dailyStars = stars
                 prefs.dailyBlockedTaps = e.blockedTaps
                 prefs.dailyHints = e.hintsUsed
-            } else if (stars > prefs.dailyStars) {
+                analytics.event(Analytics.STREAK_CLAIMED, mapOf("streak" to advanced.streak))
+            } else if (isToday && stars > prefs.dailyStars) {
                 prefs.dailyStars = stars
                 prefs.dailyBlockedTaps = e.blockedTaps
                 prefs.dailyHints = e.hintsUsed
@@ -352,27 +591,85 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             val number = DailyBloom.numberFor(dailyDate)
             analytics.event(Analytics.DAILY_COMPLETE, mapOf("number" to number, "stars" to stars))
             Outcome(
-                RunMode.DAILY, level, stars, e.blockedTaps, e.hintsUsed,
+                mode = RunMode.DAILY,
+                level = level,
+                stars = stars,
+                heartsLost = e.blockedTaps,
+                hintsUsed = e.hintsUsed,
                 isNewBest = advanced != null,
+                coinsEarned = coinsEarned,
                 dailyNumber = number,
                 streak = prefs.dailyStreak,
                 usedShield = usedShield,
                 shareText = DailyBloom.shareText(number, stars, e.totalArrowsCount, e.blockedTaps, e.hintsUsed, BuildConfig.STORE_URL),
             )
         }
-        _uiState.update { refreshHome(gameState(it)).copy(outcome = outcome, coachTextRes = null, hintArrowId = null) }
+        analytics.event(Analytics.GAME_OVER, mapOf("won" to 1, "level" to level, "stars" to stars))
+        _uiState.update { refreshHome(gameState(it)).copy(outcome = outcome, coachTextRes = null, guidedArrowId = null, hintArrowId = null) }
+        maybeTriggerInAppReview(levelWon = true, level = level, perfectClear = stars == Scoring.MAX_STARS, dailyWon = mode == RunMode.DAILY)
     }
+
+    fun watchAdToDoubleWinCoins() {
+        val current = _uiState.value.outcome ?: return
+        if (current.coinsDoubled || current.coinsEarned <= 0) return
+        watchRewardedVideo("double_win_coins") {
+            val bonus = current.coinsEarned
+            prefs.coins += bonus
+            _uiState.update {
+                refreshHome(it).copy(outcome = current.copy(coinsEarned = current.coinsEarned + bonus, coinsDoubled = true))
+            }
+            toast(getApplication<Application>().getString(R.string.coins_added, bonus))
+        }
+    }
+
+    // ----- hints (board + bank + rewarded ad + coins) -----------------------------------
 
     fun hint() {
         val e = engine ?: return
         if (_uiState.value.outcome != null || _uiState.value.failed) return
-        val left = _uiState.value.hintsRemaining
-        if (left <= 0) { toast(getApplication<Application>().getString(R.string.no_hints_left)); return }
+        val boardLeft = _uiState.value.hintsRemaining
+        if (boardLeft > 0) {
+            applyHint(e, fromBank = false)
+            return
+        }
+        if (prefs.hintBank > 0) {
+            prefs.hintBank -= 1
+            applyHint(e, fromBank = true)
+            return
+        }
+        _uiState.update { it.copy(showHintOfferDialog = true) }
+    }
+
+    fun dismissHintOfferDialog() = _uiState.update { it.copy(showHintOfferDialog = false) }
+
+    fun watchAdForHints() {
+        _uiState.update { it.copy(showHintOfferDialog = false) }
+        watchRewardedVideo("extra_hints") {
+            prefs.hintBank += 2
+            _uiState.update { refreshHome(it) }
+            toast(getApplication<Application>().getString(R.string.hints_added, 2))
+            engine?.let { hint() }
+        }
+    }
+
+    fun buyHintWithCoins() {
+        if (prefs.coins < Economy.HINT_COIN_COST) {
+            toast(getApplication<Application>().getString(R.string.not_enough_coins))
+            return
+        }
+        prefs.coins -= Economy.HINT_COIN_COST
+        prefs.hintBank += 1
+        _uiState.update { refreshHome(it).copy(showHintOfferDialog = false) }
+        engine?.let { hint() } ?: toast(getApplication<Application>().getString(R.string.hints_added, 1))
+    }
+
+    private fun applyHint(e: GameEngine, fromBank: Boolean) {
         val id = e.useHint() ?: return
         music.hintPing()
         feedback.tap()
-        analytics.event(Analytics.HINT_USED, mapOf("level" to e.levelNumber))
-        _uiState.update { it.copy(hintArrowId = id, hintsRemaining = left - 1) }
+        analytics.event(Analytics.HINT_USED, mapOf("level" to e.levelNumber, "from_bank" to fromBank))
+        val newLeft = if (fromBank) _uiState.value.hintsRemaining else (_uiState.value.hintsRemaining - 1).coerceAtLeast(0)
+        _uiState.update { refreshHome(it).copy(hintArrowId = id, hintsRemaining = newLeft) }
         saveRun()
         hintJob?.cancel()
         hintJob = viewModelScope.launch {
@@ -387,24 +684,284 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.update { it.copy(showGrid = prefs.gridOn) }
     }
 
-    // ----- debug-only test hooks (BuildConfig.DEBUG; R8 drops them from release) -----------
+    // ----- chests, quests, achievements, shop & rewarded helper ----------------------------
 
-    /** Taps the hinted arrow, as a tester would. */
+    fun claimStarChest(gardenIndex: Int, threshold: Int) {
+        if (prefs.isChestClaimed(gardenIndex, threshold)) return
+        val g = Gardens.ALL.getOrNull(gardenIndex) ?: return
+        val stars = prefs.bestStars()
+        val earned = if (g.isEndless) 0 else (g.firstLevel..g.lastLevel).sumOf { stars[it] ?: 0 }
+        if (earned < threshold) return
+        prefs.markChestClaimed(gardenIndex, threshold)
+        val c = Economy.starChestRewardCoins(threshold)
+        val h = Economy.starChestRewardHints(threshold)
+        prefs.coins += c
+        prefs.hintBank += h
+        feedback.complete()
+        _uiState.update { refreshHome(it) }
+        toast(getApplication<Application>().getString(R.string.chest_claimed, c, h))
+    }
+
+    fun claimLuckyChest(doubled: Boolean) {
+        val now = System.currentTimeMillis()
+        val cd = adsConfig.luckyChestCooldownHours()
+        if (!LuckyChestTimer.isReady(now, prefs.luckyChestLastClaimMs, cd)) return
+        if (doubled) {
+            watchRewardedVideo("lucky_chest_2x") {
+                grantLuckyChest(120, 2)
+            }
+        } else {
+            grantLuckyChest(60, 1)
+        }
+    }
+
+    private fun grantLuckyChest(coins: Int, hints: Int) {
+        prefs.luckyChestLastClaimMs = System.currentTimeMillis()
+        prefs.coins += coins
+        prefs.hintBank += hints
+        feedback.complete()
+        analytics.event(Analytics.LUCKY_CHEST_CLAIMED, mapOf("coins" to coins, "hints" to hints))
+        _uiState.update { refreshHome(it) }
+        toast(getApplication<Application>().getString(R.string.chest_claimed, coins, hints))
+    }
+
+    private fun ensureQuestDay(): Long {
+        val today = LocalDate.now().toEpochDay()
+        if (prefs.questEpochDay != today) {
+            prefs.questEpochDay = today
+            prefs.questProgressCsv = "0,0,0"
+            prefs.questClaimedMask = 0
+        }
+        return today
+    }
+
+    private fun bumpQuestProgress(type: QuestType, delta: Int, add: Boolean) {
+        val today = ensureQuestDay()
+        val defs = Quests.forDay(today)
+        val cur = parseQuestProgress().toMutableList()
+        var changed = false
+        defs.forEachIndexed { idx, q ->
+            if (q.type == type) {
+                cur[idx] = if (add) cur[idx] + delta else maxOf(cur[idx], delta)
+                changed = true
+            }
+        }
+        if (changed) prefs.questProgressCsv = cur.joinToString(",")
+    }
+
+    private fun parseQuestProgress(): List<Int> {
+        val raw = prefs.questProgressCsv.split(",").mapNotNull { it.trim().toIntOrNull() }
+        return List(Quests.COUNT) { i -> raw.getOrElse(i) { 0 }.coerceAtLeast(0) }
+    }
+
+    fun claimQuest(index: Int, doubled: Boolean = false) {
+        val today = ensureQuestDay()
+        val defs = Quests.forDay(today)
+        val q = defs.getOrNull(index) ?: return
+        val prog = parseQuestProgress().getOrElse(index) { 0 }
+        val mask = prefs.questClaimedMask
+        if (prog < q.target || (mask and (1 shl index)) != 0) return
+
+        val grant = { mult: Int ->
+            prefs.questClaimedMask = prefs.questClaimedMask or (1 shl index)
+            prefs.coins += q.rewardCoins * mult
+            prefs.hintBank += q.rewardHints * mult
+            feedback.complete()
+            analytics.event(Analytics.QUEST_CLAIMED, mapOf("type" to q.type.name, "mult" to mult))
+            _uiState.update { refreshHome(it) }
+            toast(getApplication<Application>().getString(R.string.coins_added, q.rewardCoins * mult))
+        }
+        if (doubled) watchRewardedVideo("quest_2x") { grant(2) } else grant(1)
+    }
+
+    fun claimAchievement(id: String) {
+        val def = Achievements.ALL.firstOrNull { it.id == id } ?: return
+        val claimed = prefs.achievementsClaimedCsv.split(",").mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toMutableSet()
+        if (id in claimed) return
+        val evaluated = Achievements.evaluate(
+            claimedIds = claimed,
+            levelsCleared = prefs.levelsCleared,
+            highestLevel = maxOf(prefs.highestCleared, prefs.currentLevel - 1),
+            perfectClears = prefs.perfectClears,
+            arrowsEscaped = prefs.arrowsEscaped,
+            bestCombo = prefs.bestCombo,
+            bestStreak = prefs.bestStreak,
+        )
+        if (evaluated.firstOrNull { it.def.id == id }?.claimable != true) return
+        claimed.add(id)
+        prefs.achievementsClaimedCsv = claimed.joinToString(",")
+        prefs.coins += def.rewardCoins
+        prefs.hintBank += def.rewardHints
+        feedback.complete()
+        analytics.event(Analytics.ACHIEVEMENT_CLAIMED, mapOf("id" to id))
+        _uiState.update { refreshHome(it) }
+        toast(getApplication<Application>().getString(R.string.chest_claimed, def.rewardCoins, def.rewardHints))
+    }
+
+    fun selectOrUnlockStyle(style: ArrowStyle) {
+        val unlocked = prefs.unlockedStyles()
+        if (style.id in unlocked) {
+            prefs.selectedArrowStyle = style.id
+            feedback.tap()
+            _uiState.update { refreshHome(it) }
+            return
+        }
+        if (prefs.coins < style.coinCost) {
+            toast(getApplication<Application>().getString(R.string.not_enough_coins))
+            return
+        }
+        prefs.coins -= style.coinCost
+        prefs.unlockStyle(style.id)
+        prefs.selectedArrowStyle = style.id
+        feedback.complete()
+        _uiState.update { refreshHome(it) }
+    }
+
+    fun watchAdForCoins() {
+        watchRewardedVideo("shop_free_coins") {
+            prefs.coins += Economy.COINS_AD_TOP_UP
+            prefs.hintBank += 1
+            _uiState.update { refreshHome(it) }
+            toast(getApplication<Application>().getString(R.string.chest_claimed, Economy.COINS_AD_TOP_UP, 1))
+        }
+    }
+
+    fun purchaseRemoveAds() {
+        billingHost.purchaseRemoveAds { ok ->
+            analytics.event(Analytics.PURCHASE_RESULT, mapOf("product" to "remove_ads", "ok" to ok))
+            if (ok) {
+                prefs.adsRemoved = true
+                refreshStoreAndHub()
+                toast(getApplication<Application>().getString(R.string.ads_removed_thanks))
+            }
+        }
+    }
+
+    fun purchasePack(pack: StorePack) {
+        billingHost.purchasePack(pack) { ok ->
+            analytics.event(Analytics.PURCHASE_RESULT, mapOf("product" to pack.id, "ok" to ok))
+            if (ok) {
+                prefs.hintBank += pack.hints
+                prefs.coins += pack.coins
+                refreshStoreAndHub()
+                toast(getApplication<Application>().getString(R.string.chest_claimed, pack.coins, pack.hints))
+            }
+        }
+    }
+
+    private fun watchRewardedVideo(placement: String, onGranted: () -> Unit) {
+        if (_uiState.value.adBusy) return
+        analytics.event(Analytics.REWARDED_OFFER, mapOf("placement" to placement))
+        if (!adHost.rewardedReady && !BuildConfig.DEBUG && adsConfig.rewardedFallbackGrant()) {
+            prefs.totalRewardedAdsWatched += 1
+            onGranted()
+            return
+        }
+        _uiState.update { it.copy(adBusy = true) }
+        adHost.showRewarded(
+            onShown = { _uiState.update { it.copy(adBusy = false) } },
+            onReward = {
+                prefs.totalRewardedAdsWatched += 1
+                _uiState.update { it.copy(adBusy = false) }
+                onGranted()
+            },
+            onFail = {
+                _uiState.update { it.copy(adBusy = false) }
+                if (adsConfig.rewardedFallbackGrant()) {
+                    onGranted()
+                } else {
+                    toast(getApplication<Application>().getString(R.string.ad_not_ready_retry))
+                }
+            }
+        )
+    }
+
+    // ----- reviews, notifications & updates ----------------------------------------------
+
+    private fun maybeTriggerInAppReview(levelWon: Boolean, level: Int, perfectClear: Boolean, dailyWon: Boolean) {
+        val today = LocalDate.now().toEpochDay()
+        val (should, moment) = ReviewRules.evaluate(
+            enabled = adsConfig.reviewPromptEnabled(),
+            hasRated = reviewPrompter.hasRated(today),
+            firstOpenDay = prefs.firstOpenDay,
+            lastPromptDay = reviewPrompter.lastLaunchDay(),
+            today = today,
+            gamesPlayed = prefs.gamesPlayed,
+            levelWon = levelWon,
+            levelId = level,
+            perfectClear = perfectClear,
+            dailyWon = dailyWon,
+            minDays = adsConfig.reviewMinDays(),
+        )
+        if (!should || moment == null) return
+        analytics.event(Analytics.REVIEW_PROMPT, mapOf("action" to "requested", "moment" to moment.value))
+        reviewPrompter.launchInAppReview(activityRef, today) { ok ->
+            if (ok) analytics.event(Analytics.REVIEW_PROMPT, mapOf("action" to "launched", "moment" to moment.value))
+        }
+    }
+
+    fun rateAppOnStore() {
+        feedback.tap()
+        analytics.event(Analytics.REVIEW_PROMPT, mapOf("action" to "direct_tap"))
+        val launched = reviewPrompter.openPlayStore(activityRef, BuildConfig.STORE_URL)
+        if (!launched) toast(getApplication<Application>().getString(R.string.could_not_open_link))
+        else _uiState.update { refreshHome(it) }
+    }
+
+    fun dismissHomeRateCard() {
+        prefs.homeRateCardShownCount += 1
+        prefs.homeRateCardLastDay = LocalDate.now().toEpochDay()
+        _uiState.update { it.copy(showHomeRateCard = false) }
+    }
+
+    fun dismissNotifCard() {
+        prefs.notifCardDismissed = true
+        prefs.notifCardShownCount += 1
+        prefs.notifCardLastDay = LocalDate.now().toEpochDay()
+        analytics.event(Analytics.NOTIF_CARD, mapOf("action" to "dismiss"))
+        _uiState.update { it.copy(showNotifCard = false) }
+    }
+
+    fun onNotifPermissionResult(granted: Boolean) {
+        prefs.notificationsOn = granted
+        analytics.event(Analytics.NOTIFICATION_PERMISSION, mapOf("granted" to granted))
+        WinBackScheduler.reschedule(getApplication(), prefs, analytics)
+        _uiState.update { refreshHome(it).copy(notificationsOn = granted, systemNotificationsAllowed = granted, showNotifCard = false) }
+    }
+
+    fun toggleNotifications() {
+        prefs.notificationsOn = !prefs.notificationsOn
+        feedback.tap()
+        WinBackScheduler.reschedule(getApplication(), prefs, analytics)
+        _uiState.update {
+            refreshHome(it).copy(
+                notificationsOn = prefs.notificationsOn,
+                systemNotificationsAllowed = WinBackScheduler.hasSystemPermission(getApplication()),
+            )
+        }
+    }
+
+    fun tapUpdateBanner() {
+        analytics.event(Analytics.UPDATE_TAP)
+        if (updateHost.isUpdateDownloaded) updateHost.completeUpdate()
+        else updateHost.startUpdate(activityRef)
+    }
+
+    // ----- debug hooks & settings --------------------------------------------------------
+
     fun debugAutoTap() {
         if (!BuildConfig.DEBUG) return
         val id = engine?.getHintArrowId() ?: return
         onArrowTapped(id)
     }
 
-    /** Taps an arrow that cannot leave, to test the bump and the hearts. */
     fun debugWrongTap() {
         if (!BuildConfig.DEBUG) return
         val e = engine ?: return
-        val stuck = e.board.activeArrows.firstOrNull { !com.aweagle.arrowbloom.engine.CollisionDetector.canArrowEscape(it, e.board) } ?: return
+        val stuck = e.board.activeArrows.firstOrNull { !CollisionDetector.canArrowEscape(it, e.board) } ?: return
         onArrowTapped(stuck.id)
     }
 
-    /** Jumps the Journey to the first level of the next garden. */
     fun debugNextGarden() {
         if (!BuildConfig.DEBUG) return
         val current = engine?.takeIf { mode == RunMode.LEVEL }?.levelNumber ?: prefs.currentLevel
@@ -413,7 +970,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         startLevel(next.firstLevel)
     }
 
-    /** Jumps five levels ahead (the next shaped board). */
     fun debugSkipFive() {
         if (!BuildConfig.DEBUG) return
         val current = engine?.takeIf { mode == RunMode.LEVEL }?.levelNumber ?: prefs.currentLevel
@@ -426,8 +982,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         feedback.tap()
         analytics.event(Analytics.SHARE_RESULT)
     }
-
-    // ----- settings ---------------------------------------------------------------------
 
     fun toggleSound() {
         prefs.soundOn = !prefs.soundOn
@@ -450,23 +1004,38 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun consumeToast() = _uiState.update { it.copy(toast = null) }
-
     private fun toast(msg: String) = _uiState.update { it.copy(toast = msg, toastSeq = it.toastSeq + 1) }
 
-    // ----- state assembly -------------------------------------------------------------
+    // ----- state assembly -----------------------------------------------------------------
+
+    private fun refreshStoreAndHub() {
+        _uiState.update {
+            refreshHome(it).copy(
+                adsRemoved = prefs.adsRemoved,
+                billingAvailable = billingHost.available,
+                removeAdsPrice = billingHost.removeAdsPrice,
+                storePacks = billingHost.sellablePacks,
+            )
+        }
+    }
 
     private fun gameState(s: GameUiState): GameUiState {
         val e = engine ?: return s
         val isDaily = mode == RunMode.DAILY
         val garden = Gardens.forLevel(e.levelNumber)
-        val bumping = e.board.activeArrows.any { it.state == com.aweagle.arrowbloom.engine.ArrowState.BLOCKED }
+        val bumping = e.board.activeArrows.any { it.state == ArrowState.BLOCKED }
+        val maxRevives = adsConfig.maxRevivesPerBoard()
+        val failed = e.isFailed && !bumping
         return s.copy(
             mode = mode,
             board = e.board,
             boardSeq = boardSeq,
             palette = if (isDaily) Palettes.DAILY else Palettes.forGarden(garden.index),
+            arrowStyle = ArrowStyles.byId(prefs.selectedArrowStyle),
             level = e.levelNumber,
             gardenNameRes = garden.nameRes,
+            gardenIndex = garden.index,
+            gardenTier = garden.tier,
             gardenPosition = garden.positionOf(e.levelNumber),
             gardenSize = if (garden.isEndless) 0 else garden.levelCount,
             dailyNumber = if (isDaily) DailyBloom.numberFor(dailyDate) else 0,
@@ -474,38 +1043,101 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             totalArrows = e.totalArrowsCount,
             remainingArrows = e.remainingArrowsCount,
             heartsLeft = e.heartsLeft,
-            failed = e.isFailed && !bumping,
+            maxHeartsThisRun = Scoring.MAX_HEARTS + e.bonusHearts,
+            combo = e.combo,
+            failed = failed,
+            revivesUsed = e.revivesUsed,
+            maxRevives = maxRevives,
+            canRevive = failed && e.revivesUsed < maxRevives,
+            hintBank = prefs.hintBank,
+            coins = prefs.coins,
         )
     }
 
     private fun refreshHome(s: GameUiState): GameUiState {
-        val today = LocalDate.now()
+        val todayDate = LocalDate.now()
+        val today = todayDate.toEpochDay()
+        val questDay = ensureQuestDay()
         val e = engine
         val saved = e != null && !e.isLevelCompleted && !e.isFailed && e.escapeOrder.isNotEmpty()
         val current = prefs.currentLevel
         val garden = Gardens.forLevel(current)
         val stars = prefs.bestStars()
         val gardenStars = if (garden.isEndless) 0 else (garden.firstLevel..garden.lastLevel).sumOf { stars[it] ?: 0 }
-        val dailyDone = prefs.lastDailyDay == today.toEpochDay()
-        val streak = StreakRules.current(prefs.lastDailyDay, today.toEpochDay(), prefs.dailyStreak, prefs.streakShieldUsed)
+        val dailyDone = prefs.lastDailyDay == today
+        val streak = StreakRules.current(prefs.lastDailyDay, today, prefs.dailyStreak, prefs.streakShieldUsed)
+
+        val questDefs = Quests.forDay(questDay)
+        val questProg = parseQuestProgress()
+        val mask = prefs.questClaimedMask
+        val questStates = questDefs.mapIndexed { idx, q ->
+            QuestProgress(q, questProg.getOrElse(idx) { 0 }, (mask and (1 shl idx)) != 0)
+        }
+        val achClaimed = prefs.achievementsClaimedCsv.split(",").mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toSet()
+        val achStates = Achievements.evaluate(
+            claimedIds = achClaimed,
+            levelsCleared = prefs.levelsCleared,
+            highestLevel = maxOf(prefs.highestCleared, current - 1),
+            perfectClears = prefs.perfectClears,
+            arrowsEscaped = prefs.arrowsEscaped,
+            bestCombo = prefs.bestCombo,
+            bestStreak = prefs.bestStreak,
+        )
+
+        val nowMs = System.currentTimeMillis()
+        val cdHours = adsConfig.luckyChestCooldownHours()
+        val chestReady = LuckyChestTimer.isReady(nowMs, prefs.luckyChestLastClaimMs, cdHours)
+        val chestRem = LuckyChestTimer.remainingMs(nowMs, prefs.luckyChestLastClaimMs, cdHours)
+
+        val hasSysNotif = WinBackScheduler.hasSystemPermission(getApplication())
+        val showNotif = BuildConfig.ANALYTICS_ENABLED && NotifCardRules.shouldShowHomeCard(
+            hasPermission = hasSysNotif,
+            notificationsOn = prefs.notificationsOn,
+            dismissed = prefs.notifCardDismissed,
+            firstOpenDay = prefs.firstOpenDay,
+            today = today,
+            shownCount = prefs.notifCardShownCount,
+            lastCardDay = prefs.notifCardLastDay,
+        )
+        val showRate = ReviewRules.shouldShowHomeCard(
+            enabled = adsConfig.reviewPromptEnabled(),
+            hasRated = reviewPrompter.hasRated(today),
+            firstOpenDay = prefs.firstOpenDay,
+            sessionCount = prefs.sessionCount,
+            gamesPlayed = prefs.gamesPlayed,
+            shownCount = prefs.homeRateCardShownCount,
+            lastCardDay = prefs.homeRateCardLastDay,
+            today = today,
+        )
+
         return s.copy(
             currentLevel = current,
             highestCleared = prefs.highestCleared,
             hasSavedRun = saved,
             savedRunMode = if (saved) mode else null,
             savedRunLevel = e?.levelNumber ?: current,
+            bestStars = stars,
+            claimedChests = prefs.claimedChestsCsv.split(",").mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toSet(),
+            coins = prefs.coins,
+            hintBank = prefs.hintBank,
+            unlockedStyles = prefs.unlockedStyles(),
+            selectedStyleId = prefs.selectedArrowStyle,
+            arrowStyle = ArrowStyles.byId(prefs.selectedArrowStyle),
             gardenNameRes = if (s.screen == Screen.GAME) s.gardenNameRes else garden.nameRes,
+            gardenIndex = if (s.screen == Screen.GAME) s.gardenIndex else garden.index,
+            gardenTier = if (s.screen == Screen.GAME) s.gardenTier else garden.tier,
             gardenPosition = if (s.screen == Screen.GAME) s.gardenPosition else garden.positionOf(current),
             gardenSize = if (s.screen == Screen.GAME) s.gardenSize else if (garden.isEndless) 0 else garden.levelCount,
             gardenStars = gardenStars,
             gardenMaxStars = if (garden.isEndless) 0 else garden.levelCount * Scoring.MAX_STARS,
             palette = if (s.screen == Screen.GAME) s.palette else Palettes.forGarden(garden.index),
-            dailyNumber = if (s.screen == Screen.GAME && s.mode == RunMode.DAILY) s.dailyNumber else DailyBloom.numberFor(today),
+            dailyHistory = prefs.dailyHistory(),
+            dailyNumber = if (s.screen == Screen.GAME && s.mode == RunMode.DAILY) s.dailyNumber else DailyBloom.numberFor(todayDate),
             dailyDoneToday = dailyDone,
             dailyStarsToday = if (dailyDone) prefs.dailyStars else 0,
             dailyBlockedToday = if (dailyDone) prefs.dailyBlockedTaps else 0,
             dailyHintsToday = if (dailyDone) prefs.dailyHints else 0,
-            dailyArrows = dailyArrowsFor(today),
+            dailyArrows = dailyArrowsFor(todayDate),
             dailyStreak = streak,
             bestStreak = prefs.bestStreak,
             streakShieldReady = StreakRules.shieldAvailable(streak, prefs.streakShieldUsed),
@@ -513,6 +1145,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             perfectClears = prefs.perfectClears,
             bestCombo = prefs.bestCombo,
             arrowsEscaped = prefs.arrowsEscaped,
+            totalRevivesUsed = prefs.totalRevivesUsed,
+            quests = questStates,
+            achievements = achStates,
+            luckyChestReady = chestReady,
+            luckyChestRemainingMs = chestRem,
+            showHomeRateCard = showRate,
+            showNotifCard = showNotif,
+            adsRemoved = prefs.adsRemoved,
+            billingAvailable = billingHost.available,
+            removeAdsPrice = billingHost.removeAdsPrice,
+            storePacks = billingHost.sellablePacks,
         )
     }
 
@@ -524,7 +1167,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         return n
     }
 
-    // ----- resume ---------------------------------------------------------------------------
+    // ----- resume -------------------------------------------------------------------------
 
     private fun saveRun() {
         val e = engine ?: return
@@ -537,7 +1180,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 escapeOrder = e.escapeOrder,
                 blockedTaps = e.blockedTaps,
                 hintsUsed = e.hintsUsed,
-            ),
+            )
         )
     }
 

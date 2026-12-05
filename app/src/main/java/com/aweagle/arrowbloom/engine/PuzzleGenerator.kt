@@ -245,7 +245,7 @@ object PuzzleGenerator {
     }
 }
 
-enum class Difficulty { EASY, NORMAL, HARD, EXPERT }
+enum class Difficulty { EASY, NORMAL, HARD, EXPERT, MASTER, GRANDMASTER }
 
 /** Measures a board. */
 object PuzzleStats {
@@ -273,8 +273,10 @@ object PuzzleStats {
         return when {
             d <= 3 -> Difficulty.EASY
             d <= 6 -> Difficulty.NORMAL
-            d <= 8 -> Difficulty.HARD
-            else -> Difficulty.EXPERT
+            d <= 9 -> Difficulty.HARD
+            d <= 12 -> Difficulty.EXPERT
+            d <= 15 -> Difficulty.MASTER
+            else -> Difficulty.GRANDMASTER
         }
     }
 }

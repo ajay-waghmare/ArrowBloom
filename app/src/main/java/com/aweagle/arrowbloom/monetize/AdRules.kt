@@ -1,0 +1,93 @@
+package com.aweagle.arrowbloom.monetize
+
+/** Pure lifecycle rules for Rewarded ads (55m cache freshness, 60s failure backoff). */
+object RewardedRules {
+    const val MAX_AD_AGE_MS = 55 * 60 * 1000L
+    const val BACKOFF_DELAY_MS = 60 * 1000L
+
+    fun fresh(ageMs: Long): Boolean = ageMs < MAX_AD_AGE_MS
+    fun backoffOver(now: Long, lastFail: Long): Boolean = lastFail <= 0L || (now - lastFail) >= BACKOFF_DELAY_MS
+}
+
+/** Pure retry backoff rules for Interstitial ads. */
+object InterstitialRules {
+    fun retryAllowed(now: Long, lastFail: Long, consecutiveFailures: Int): Boolean {
+        if (lastFail <= 0L || consecutiveFailures <= 0) return true
+        val waitMs = when {
+            consecutiveFailures == 1 -> 30_000L
+            consecutiveFailures == 2 -> 120_000L
+            else -> 600_000L
+        }
+        return (now - lastFail) >= waitMs
+    }
+}
+
+/** Pure backoff rules for Banner NO_FILL cooldown (30m after 3 consecutive misses). */
+object BannerRules {
+    const val MAX_CONSECUTIVE_FAILURES = 3
+    const val NO_FILL_COOLDOWN_MS = 30 * 60_000L
+
+    data class BackoffState(val consecutiveFailures: Int = 0, val cooldownUntilMs: Long = 0L)
+
+    fun isSuppressed(nowMs: Long, cooldownUntilMs: Long): Boolean {
+        if (cooldownUntilMs <= 0L) return false
+        if (cooldownUntilMs - nowMs > NO_FILL_COOLDOWN_MS) return false
+        return nowMs < cooldownUntilMs
+    }
+
+    fun onLoaded(): BackoffState = BackoffState(0, 0L)
+
+    fun onFailed(nowMs: Long, currentFailures: Int): BackoffState {
+        val next = currentFailures.coerceAtLeast(0) + 1
+        return if (next >= MAX_CONSECUTIVE_FAILURES) {
+            BackoffState(0, nowMs + NO_FILL_COOLDOWN_MS)
+        } else {
+            BackoffState(next, 0L)
+        }
+    }
+}
+
+/** Safe offline config defaults (no Remote Config SDK in offline closed-test builds). */
+object AdsRules {
+    const val KEY_BANNER = "ads_banner_enabled"
+    const val KEY_INTERSTITIAL = "ads_interstitial_enabled"
+    const val KEY_INTERSTITIAL_INTERVAL = "ads_interstitial_interval"
+    const val KEY_INTERSTITIAL_MIN_GAP_S = "ads_interstitial_min_gap_s"
+    const val KEY_MAX_REVIVES_PER_BOARD = "ads_max_revives_per_board"
+    const val KEY_LUCKY_CHEST_COOLDOWN_HOURS = "lucky_chest_cooldown_hours"
+    const val KEY_REWARDED_FALLBACK_GRANT = "ads_rewarded_fallback_grant"
+    const val KEY_MEDIATION_ENABLED = "ads_mediation_enabled"
+    const val KEY_REMINDER_MODE = "reminder_mode"
+    const val KEY_REMINDER_VARIANT = "reminder_variant"
+    const val KEY_REVIEW_PROMPT_ENABLED = "review_prompt_enabled"
+    const val KEY_REVIEW_MIN_DAYS = "review_min_days"
+    const val KEY_MIN_VERSION = "min_supported_version_code"
+
+    const val DEFAULT_BANNER = false
+    const val DEFAULT_INTERSTITIAL = false
+    const val DEFAULT_INTERSTITIAL_INTERVAL = 4
+    const val DEFAULT_INTERSTITIAL_MIN_GAP_S = 150L
+    const val DEFAULT_MAX_REVIVES_PER_BOARD = 3
+    const val DEFAULT_LUCKY_CHEST_COOLDOWN_HOURS = 1L
+    const val DEFAULT_REWARDED_FALLBACK_GRANT = false
+    const val DEFAULT_MEDIATION_ENABLED = false
+    const val DEFAULT_REMINDER_MODE = "streak_winback"
+    const val DEFAULT_REMINDER_VARIANT = "A"
+    const val DEFAULT_REVIEW_PROMPT_ENABLED = true
+    const val DEFAULT_REVIEW_MIN_DAYS = 5L
+    const val DEFAULT_MIN_VERSION = 1L
+}
+
+class AdsConfig {
+    fun mediationEnabled(): Boolean = AdsRules.DEFAULT_MEDIATION_ENABLED
+    fun bannerEnabled(): Boolean = AdsRules.DEFAULT_BANNER
+    fun interstitialEnabled(): Boolean = AdsRules.DEFAULT_INTERSTITIAL
+    fun rewardedFallbackGrant(): Boolean = AdsRules.DEFAULT_REWARDED_FALLBACK_GRANT
+    fun reviewPromptEnabled(): Boolean = AdsRules.DEFAULT_REVIEW_PROMPT_ENABLED
+    fun maxRevivesPerBoard(): Int = AdsRules.DEFAULT_MAX_REVIVES_PER_BOARD
+    fun luckyChestCooldownHours(): Long = AdsRules.DEFAULT_LUCKY_CHEST_COOLDOWN_HOURS
+    fun reviewMinDays(): Long = AdsRules.DEFAULT_REVIEW_MIN_DAYS
+    fun minSupportedVersionCode(): Int = AdsRules.DEFAULT_MIN_VERSION.toInt()
+    fun reminderMode(): String = AdsRules.DEFAULT_REMINDER_MODE
+    fun reminderVariant(): String = AdsRules.DEFAULT_REMINDER_VARIANT
+}

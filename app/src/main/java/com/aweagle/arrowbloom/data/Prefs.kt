@@ -99,6 +99,164 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getInt(KEY_PERFECT, 0)
         set(value) = sp.edit { putInt(KEY_PERFECT, value.coerceAtLeast(0)) }
 
+    // ----- Economy, Chests, Styles & Calendar -------------------------------
+
+    var coins: Int
+        get() = sp.getInt(KEY_COINS, 100)
+        set(value) = sp.edit { putInt(KEY_COINS, value.coerceAtLeast(0)) }
+
+    /** Bonus hints banked from Star Chests, Quests, Rewarded Ads, or Shop. */
+    var hintBank: Int
+        get() = sp.getInt(KEY_HINT_BANK, 2)
+        set(value) = sp.edit { putInt(KEY_HINT_BANK, value.coerceAtLeast(0)) }
+
+    var selectedArrowStyle: String
+        get() = sp.getString(KEY_STYLE_SELECTED, "INK") ?: "INK"
+        set(value) = sp.edit { putString(KEY_STYLE_SELECTED, value) }
+
+    var unlockedStylesCsv: String
+        get() = sp.getString(KEY_STYLES_UNLOCKED, "INK") ?: "INK"
+        set(value) = sp.edit { putString(KEY_STYLES_UNLOCKED, value) }
+
+    fun unlockedStyles(): Set<String> =
+        unlockedStylesCsv.split(",").mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toSet() + "INK"
+
+    fun unlockStyle(id: String) {
+        val set = unlockedStyles() + id
+        unlockedStylesCsv = set.joinToString(",")
+    }
+
+    var claimedChestsCsv: String
+        get() = sp.getString(KEY_CHESTS_CLAIMED, "") ?: ""
+        set(value) = sp.edit { putString(KEY_CHESTS_CLAIMED, value) }
+
+    fun isChestClaimed(gardenIndex: Int, starThreshold: Int): Boolean =
+        "$gardenIndex:$starThreshold" in claimedChestsCsv.split(",")
+
+    fun markChestClaimed(gardenIndex: Int, starThreshold: Int) {
+        val key = "$gardenIndex:$starThreshold"
+        val cur = claimedChestsCsv.split(",").mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toMutableSet()
+        if (cur.add(key)) claimedChestsCsv = cur.joinToString(",")
+    }
+
+    /** History of completed Daily Blooms: "epochDay:stars" pairs for the Monthly Calendar. */
+    var dailyHistoryCsv: String
+        get() = sp.getString(KEY_DAILY_HISTORY, "") ?: ""
+        set(value) = sp.edit { putString(KEY_DAILY_HISTORY, value) }
+
+    fun dailyHistory(): Map<Long, Int> =
+        dailyHistoryCsv.split(",").mapNotNull { part ->
+            val kv = part.split(":")
+            val d = kv.getOrNull(0)?.trim()?.toLongOrNull() ?: return@mapNotNull null
+            val s = kv.getOrNull(1)?.trim()?.toIntOrNull() ?: return@mapNotNull null
+            d to s.coerceIn(1, Scoring.MAX_STARS)
+        }.toMap()
+
+    fun recordDailyHistory(epochDay: Long, stars: Int) {
+        val map = dailyHistory().toMutableMap()
+        val prev = map[epochDay] ?: 0
+        if (stars > prev) {
+            map[epochDay] = stars.coerceIn(1, Scoring.MAX_STARS)
+            dailyHistoryCsv = map.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+        }
+    }
+
+    // ----- Daily Quests, Lucky Chest & Achievements --------------------------
+
+    var questEpochDay: Long
+        get() = sp.getLong(KEY_QUEST_DAY, -1L)
+        set(value) = sp.edit { putLong(KEY_QUEST_DAY, value) }
+
+    var questProgressCsv: String
+        get() = sp.getString(KEY_QUEST_PROG, "0,0,0") ?: "0,0,0"
+        set(value) = sp.edit { putString(KEY_QUEST_PROG, value) }
+
+    var questClaimedMask: Int
+        get() = sp.getInt(KEY_QUEST_MASK, 0)
+        set(value) = sp.edit { putInt(KEY_QUEST_MASK, value.coerceAtLeast(0)) }
+
+    var achievementsClaimedCsv: String
+        get() = sp.getString(KEY_ACH_CLAIMED, "") ?: ""
+        set(value) = sp.edit { putString(KEY_ACH_CLAIMED, value) }
+
+    var luckyChestLastClaimMs: Long
+        get() = sp.getLong(KEY_CHEST_LAST_MS, 0L)
+        set(value) = sp.edit { putLong(KEY_CHEST_LAST_MS, value.coerceAtLeast(0L)) }
+
+    // ----- Engagement, Notifications, Ads & Analytics Metadata ---------------
+
+    var firstOpenDay: Long
+        get() = sp.getLong(KEY_FIRST_OPEN_DAY, 0L)
+        set(value) = sp.edit { putLong(KEY_FIRST_OPEN_DAY, value.coerceAtLeast(0L)) }
+
+    var sessionCount: Int
+        get() = sp.getInt(KEY_SESSION_COUNT, 0)
+        set(value) = sp.edit { putInt(KEY_SESSION_COUNT, value.coerceAtLeast(0)) }
+
+    var gamesPlayed: Int
+        get() = sp.getInt(KEY_GAMES_PLAYED, 0)
+        set(value) = sp.edit { putInt(KEY_GAMES_PLAYED, value.coerceAtLeast(0)) }
+
+    var adsRemoved: Boolean
+        get() = sp.getBoolean(KEY_ADS_REMOVED, false)
+        set(value) = sp.edit { putBoolean(KEY_ADS_REMOVED, value) }
+
+    var bannerConsecutiveFailures: Int
+        get() = sp.getInt(KEY_BANNER_FAILS, 0)
+        set(value) = sp.edit { putInt(KEY_BANNER_FAILS, value.coerceAtLeast(0)) }
+
+    var bannerCooldownUntilMs: Long
+        get() = sp.getLong(KEY_BANNER_COOLDOWN_MS, 0L)
+        set(value) = sp.edit { putLong(KEY_BANNER_COOLDOWN_MS, value.coerceAtLeast(0L)) }
+
+    var notificationsOn: Boolean
+        get() = sp.getBoolean(KEY_NOTIF_ON, true)
+        set(value) = sp.edit { putBoolean(KEY_NOTIF_ON, value) }
+
+    var notifCardShownCount: Int
+        get() = sp.getInt(KEY_NOTIF_CARD_SHOWN, 0)
+        set(value) = sp.edit { putInt(KEY_NOTIF_CARD_SHOWN, value.coerceAtLeast(0)) }
+
+    var notifCardLastDay: Long
+        get() = sp.getLong(KEY_NOTIF_CARD_DAY, 0L)
+        set(value) = sp.edit { putLong(KEY_NOTIF_CARD_DAY, value.coerceAtLeast(0L)) }
+
+    var notifCardDismissed: Boolean
+        get() = sp.getBoolean(KEY_NOTIF_CARD_DISMISSED, false)
+        set(value) = sp.edit { putBoolean(KEY_NOTIF_CARD_DISMISSED, value) }
+
+    var homeRateCardShownCount: Int
+        get() = sp.getInt(KEY_RATE_CARD_SHOWN, 0)
+        set(value) = sp.edit { putInt(KEY_RATE_CARD_SHOWN, value.coerceAtLeast(0)) }
+
+    var homeRateCardLastDay: Long
+        get() = sp.getLong(KEY_RATE_CARD_DAY, 0L)
+        set(value) = sp.edit { putLong(KEY_RATE_CARD_DAY, value.coerceAtLeast(0L)) }
+
+    var playHoursCsv: String
+        get() = sp.getString(KEY_PLAY_HOURS, "") ?: ""
+        set(value) = sp.edit { putString(KEY_PLAY_HOURS, value) }
+
+    var lastReminderMode: String
+        get() = sp.getString(KEY_REMINDER_MODE, "streak_winback") ?: "streak_winback"
+        set(value) = sp.edit { putString(KEY_REMINDER_MODE, value) }
+
+    var lastReminderVariant: String
+        get() = sp.getString(KEY_REMINDER_VARIANT, "A") ?: "A"
+        set(value) = sp.edit { putString(KEY_REMINDER_VARIANT, value) }
+
+    var lastReminderPlanSig: String
+        get() = sp.getString(KEY_REMINDER_SIG, "") ?: ""
+        set(value) = sp.edit { putString(KEY_REMINDER_SIG, value) }
+
+    var totalRevivesUsed: Int
+        get() = sp.getInt(KEY_TOTAL_REVIVES, 0)
+        set(value) = sp.edit { putInt(KEY_TOTAL_REVIVES, value.coerceAtLeast(0)) }
+
+    var totalRewardedAdsWatched: Int
+        get() = sp.getInt(KEY_TOTAL_REWARDED, 0)
+        set(value) = sp.edit { putInt(KEY_TOTAL_REWARDED, value.coerceAtLeast(0)) }
+
     // ----- Settings ----------------------------------------------------------
 
     var soundOn: Boolean
@@ -153,5 +311,34 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_COACHED = "coached"
         private const val KEY_GRID = "grid_on"
         private const val KEY_RUN = "saved_run"
+        private const val KEY_COINS = "coins"
+        private const val KEY_HINT_BANK = "hint_bank"
+        private const val KEY_STYLE_SELECTED = "style_selected"
+        private const val KEY_STYLES_UNLOCKED = "styles_unlocked"
+        private const val KEY_CHESTS_CLAIMED = "chests_claimed"
+        private const val KEY_DAILY_HISTORY = "daily_history"
+        private const val KEY_QUEST_DAY = "quest_day"
+        private const val KEY_QUEST_PROG = "quest_prog"
+        private const val KEY_QUEST_MASK = "quest_mask"
+        private const val KEY_ACH_CLAIMED = "ach_claimed"
+        private const val KEY_CHEST_LAST_MS = "chest_last_ms"
+        private const val KEY_FIRST_OPEN_DAY = "first_open_day"
+        private const val KEY_SESSION_COUNT = "session_count"
+        private const val KEY_GAMES_PLAYED = "games_played"
+        private const val KEY_ADS_REMOVED = "ads_removed"
+        private const val KEY_BANNER_FAILS = "banner_fails"
+        private const val KEY_BANNER_COOLDOWN_MS = "banner_cooldown_ms"
+        private const val KEY_NOTIF_ON = "notifications_on"
+        private const val KEY_NOTIF_CARD_SHOWN = "notif_card_shown"
+        private const val KEY_NOTIF_CARD_DAY = "notif_card_day"
+        private const val KEY_NOTIF_CARD_DISMISSED = "notif_card_dismissed"
+        private const val KEY_RATE_CARD_SHOWN = "rate_card_shown"
+        private const val KEY_RATE_CARD_DAY = "rate_card_day"
+        private const val KEY_PLAY_HOURS = "play_hours"
+        private const val KEY_REMINDER_MODE = "reminder_mode"
+        private const val KEY_REMINDER_VARIANT = "reminder_variant"
+        private const val KEY_REMINDER_SIG = "reminder_sig"
+        private const val KEY_TOTAL_REVIVES = "total_revives"
+        private const val KEY_TOTAL_REWARDED = "total_rewarded"
     }
 }

@@ -25,9 +25,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import com.aweagle.arrowbloom.data.Economy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aweagle.arrowbloom.BuildConfig
 import com.aweagle.arrowbloom.R
 import com.aweagle.arrowbloom.data.RunMode
 import com.aweagle.arrowbloom.engine.Scoring
@@ -132,8 +136,12 @@ fun OutcomeOverlay(outcome: Outcome, state: GameUiState, vm: GameViewModel) {
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
+        if (outcome.coinsEarned > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.coins_earned_line, outcome.coinsEarned), color = GoldText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
         if (outcome.isNewBest && outcome.mode == RunMode.LEVEL) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.new_best), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         }
         if (outcome.mode == RunMode.DAILY) {
@@ -148,7 +156,11 @@ fun OutcomeOverlay(outcome: Outcome, state: GameUiState, vm: GameViewModel) {
                 Text(stringResource(R.string.shield_used), color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(18.dp))
+        if (BuildConfig.ADS_ENABLED && !outcome.coinsDoubled && outcome.coinsEarned > 0) {
+            SoftButton(stringResource(R.string.double_coins_ad, outcome.coinsEarned), onClick = { vm.watchAdToDoubleWinCoins() })
+            Spacer(Modifier.height(10.dp))
+        }
         if (outcome.mode == RunMode.LEVEL) {
             PrimaryButton(stringResource(R.string.next_level), container = accent, onClick = { vm.feedback.tap(); vm.nextLevel() })
         } else {
@@ -168,20 +180,85 @@ fun OutcomeOverlay(outcome: Outcome, state: GameUiState, vm: GameViewModel) {
     }
 }
 
-/** Out of hearts: the same board again, or home. */
+/** Out of hearts: offer multiple second-wind chances via Rewarded Video or Coins, or restart. */
 @Composable
 fun FailOverlay(state: GameUiState, vm: GameViewModel) {
+    val accent = state.palette.accent
     OverlayCard(onBack = { vm.goHome() }) {
         HeartsRow(0, size = 34)
         Spacer(Modifier.height(14.dp))
         Text(stringResource(R.string.out_of_hearts), color = HeartRed, fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(stringResource(R.string.out_of_hearts_text), color = TextSecondary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(22.dp))
-        PrimaryButton(stringResource(R.string.try_again), container = state.palette.accent, onClick = { vm.restart() })
+        if (state.canRevive && (BuildConfig.ADS_ENABLED || state.coins >= Economy.REVIVE_COIN_COST)) {
+            if (BuildConfig.ADS_ENABLED) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.revive_chances_left, state.maxRevives - state.revivesUsed, state.maxRevives),
+                    color = accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(18.dp))
+                PrimaryButton(
+                    text = if (state.adBusy) stringResource(R.string.ad_loading_wait) else stringResource(R.string.revive_watch_ad),
+                    leading = Icons.Filled.PlayCircle,
+                    container = accent,
+                    onClick = { vm.reviveWithAd() },
+                )
+                if (state.coins >= Economy.REVIVE_COIN_COST) {
+                    Spacer(Modifier.height(10.dp))
+                    SoftButton(stringResource(R.string.revive_use_coins, Economy.REVIVE_COIN_COST), onClick = { vm.reviveWithCoins() })
+                }
+            } else {
+                Spacer(Modifier.height(18.dp))
+                PrimaryButton(
+                    text = stringResource(R.string.revive_use_coins, Economy.REVIVE_COIN_COST),
+                    container = accent,
+                    onClick = { vm.reviveWithCoins() },
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            SoftButton(stringResource(R.string.try_again), onClick = { vm.restart() })
+        } else {
+            Spacer(Modifier.height(20.dp))
+            PrimaryButton(stringResource(R.string.try_again), container = accent, onClick = { vm.restart() })
+        }
         Spacer(Modifier.height(4.dp))
         TextButton(onClick = { vm.feedback.tap(); vm.goHome() }) {
             Text(stringResource(R.string.home), color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+fun HintOfferDialog(state: GameUiState, vm: GameViewModel) {
+    OverlayCard(onBack = { vm.dismissHintOfferDialog() }) {
+        Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = StarGold, modifier = Modifier.size(36.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(R.string.need_hints_title), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.need_hints_body), color = TextSecondary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        if (BuildConfig.ADS_ENABLED) {
+            PrimaryButton(
+                text = if (state.adBusy) stringResource(R.string.ad_loading_wait) else stringResource(R.string.watch_ad_hints),
+                leading = Icons.Filled.PlayCircle,
+                container = state.palette.accent,
+                onClick = { vm.watchAdForHints() },
+            )
+            Spacer(Modifier.height(10.dp))
+            SoftButton(stringResource(R.string.buy_hint_coins, Economy.HINT_COIN_COST), onClick = { vm.buyHintWithCoins() })
+        } else {
+            PrimaryButton(
+                text = stringResource(R.string.buy_hint_coins, Economy.HINT_COIN_COST),
+                container = state.palette.accent,
+                onClick = { vm.buyHintWithCoins() },
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        TextButton(onClick = { vm.dismissHintOfferDialog() }) {
+            Text(stringResource(R.string.cancel), color = TextSecondary)
         }
     }
 }

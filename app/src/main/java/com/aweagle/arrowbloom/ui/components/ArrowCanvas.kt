@@ -38,6 +38,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.aweagle.arrowbloom.cosmetics.ArrowStyle
+import com.aweagle.arrowbloom.cosmetics.ArrowStyles
 import com.aweagle.arrowbloom.engine.Arrow
 import com.aweagle.arrowbloom.engine.ArrowState
 import com.aweagle.arrowbloom.engine.Board
@@ -145,9 +147,11 @@ private fun stretch(track: List<Offset>, from: Float, to: Float): List<Offset> {
 fun ArrowCanvas(
     board: Board,
     palette: GardenPalette,
+    arrowStyle: ArrowStyle = ArrowStyles.INK,
     escapeEvent: EscapeEvent?,
     blockedEvent: BlockedEvent?,
     hintArrowId: Int?,
+    guidedArrowId: Int? = null,
     showGrid: Boolean,
     contentDescription: String,
     onArrowTapped: (Int) -> Unit,
@@ -237,7 +241,8 @@ fun ArrowCanvas(
         }
     }
 
-    val hintPulse = if (hintArrowId != null && !reduceMotion) {
+    val activeBeaconId = hintArrowId ?: guidedArrowId
+    val hintPulse = if (activeBeaconId != null && !reduceMotion) {
         val transition = rememberInfiniteTransition(label = "hint")
         val v by transition.animateFloat(
             initialValue = 0.55f,
@@ -276,18 +281,20 @@ fun ArrowCanvas(
         }
 
         // 2. Arrows at rest.
+        val bodyStroke = stroke * arrowStyle.strokeScale
+        val arrowInk = if (arrowStyle == ArrowStyles.INK) palette.ink else arrowStyle.strokeColor
         for (arrow in board.arrows.values) {
             if (arrow.state == ArrowState.ESCAPED || flights.containsKey(arrow.id)) continue
             val track = trackOf(arrow, 1)
             val pts = stretch(track, -TAIL, (arrow.body.size - 1).toFloat()).map(geo::px)
-            val hinted = arrow.id == hintArrowId
+            val hinted = arrow.id == hintArrowId || arrow.id == guidedArrowId
             val color = when {
                 arrow.state == ArrowState.BLOCKED -> AccentError
-                arrow.id == flashId -> lerp(palette.ink, AccentError, flash.value)
+                arrow.id == flashId -> lerp(arrowInk, AccentError, flash.value)
                 hinted -> palette.accent
-                else -> palette.ink
+                else -> arrowInk
             }
-            drawLineArrow(pts, arrow.direction, stroke, color, 1f, if (hinted) palette.accent.copy(alpha = 0.22f * hintPulse) else null)
+            drawLineArrow(pts, arrow.direction, bodyStroke, color, 1f, if (hinted) palette.accent.copy(alpha = 0.22f * hintPulse) else null)
         }
 
         // 3. Arrows in motion.
@@ -297,7 +304,7 @@ fun ArrowCanvas(
             val length = (f.arrow.body.size - 1).toFloat()
             val pts = stretch(f.track, s - TAIL, s + length).map(geo::px)
             val alpha = if (f.escape && p > 0.6f) (1f - (p - 0.6f) / 0.4f).coerceIn(0f, 1f) else 1f
-            drawLineArrow(pts, f.arrow.direction, stroke, if (f.escape) palette.ink else AccentError, alpha, null)
+            drawLineArrow(pts, f.arrow.direction, bodyStroke, if (f.escape) arrowStyle.tipTint else AccentError, alpha, null)
         }
 
         // 4. Blooms where arrows left.

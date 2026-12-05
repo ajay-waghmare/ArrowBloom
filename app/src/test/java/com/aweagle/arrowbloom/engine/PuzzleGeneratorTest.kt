@@ -73,6 +73,16 @@ class PuzzleGeneratorTest {
         assertTrue("meadow $meadow vs aurora $aurora", aurora > meadow + 2)
     }
 
+    @Test fun milestone_1000_2000_levels_areWellFormedAndSolvable() {
+        val milestones = listOf(105, 115, 125, 250, 500, 750, 1000, 1250, 1500, 1750, 2000, 2050)
+        for (level in milestones) {
+            val board = PuzzleGenerator.generateLevel(level)
+            assertWellFormed(board, "milestone $level")
+            assertTrue("milestone $level solvable", PuzzleSolver.isSolvable(board))
+            assertTrue("milestone $level arrows=${board.totalArrows}", board.totalArrows >= 12)
+        }
+    }
+
     @Test fun generation_isFastEnoughForATap() {
         val start = System.nanoTime()
         for (level in 101..120) PuzzleGenerator.generateLevel(level)
