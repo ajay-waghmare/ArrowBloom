@@ -1,13 +1,20 @@
 package com.aweagle.arrowbloom.analytics
 
+import android.content.Context
+import android.os.Bundle
+import com.aweagle.arrowbloom.BuildConfig
+import com.google.firebase.FirebaseApp
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.crashlytics.FirebaseCrashlytics
+
 /**
- * The one place gameplay reports events to. Version 1.0 ships with [NoOpAnalytics]: the
- * game collects nothing and the Play Data safety form says so. When Firebase is added
- * (a `google-services.json` for this package and one implementation of this interface),
- * every event below starts flowing without touching the view model.
+ * Single telemetry seam. Ships [FirebaseAnalyticsHost] only when [BuildConfig.ANALYTICS_ENABLED]
+ * AND Firebase is configured (`google-services.json` present); otherwise fails gracefully to no-op.
  */
 interface Analytics {
     fun event(name: String, params: Map<String, Any?> = emptyMap())
+    fun recordError(t: Throwable) {}
+    fun setUserProperty(key: String, value: String) {}
 
     companion object {
         const val LEVEL_START = "level_start"
@@ -20,9 +27,80 @@ interface Analytics {
         const val HINT_USED = "hint_used"
         const val UNDO = "undo"
         const val SHARE_RESULT = "share_result"
+
+        // Engagement, Monetization, Notifications & Lifecycle (Block Bloom v1.20.3 parity)
+        const val TUTORIAL_BEGIN = "tutorial_begin"
+        const val TUTORIAL_COMPLETE = "tutorial_complete"
+        const val FIRST_CLEAR = "first_clear"
+        const val GAME_START = "game_start"
+        const val GAME_OVER = "game_over"
+        const val REVIVE_OFFERED = "revive_offered"
+        const val REVIVE_USED = "revive_used"
+        const val REWARDED_OFFER = "rewarded_offer"
+        const val AD_ADAPTER_INIT = "ad_adapter_init"
+        const val AD_REQUESTED = "ad_requested"
+        const val AD_LOADED = "ad_loaded"
+        const val AD_FAILED_TO_LOAD = "ad_failed_to_load"
+        const val AD_SHOWN = "ad_shown"
+        const val AD_REWARD_EARNED = "ad_reward_earned"
+        const val LUCKY_CHEST_CLAIMED = "lucky_chest_claimed"
+        const val QUEST_CLAIMED = "quest_claimed"
+        const val ACHIEVEMENT_CLAIMED = "achievement_claimed"
+        const val STREAK_CLAIMED = "streak_claimed"
+        const val REVIEW_PROMPT = "review_prompt"
+        const val NOTIFICATION_PERMISSION = "notification_permission"
+        const val NOTIF_CARD = "notif_card"
+        const val REMINDER_SCHEDULED = "reminder_scheduled"
+        const val REMINDER_SHOWN = "reminder_shown"
+        const val REMINDER_OPENED = "reminder_opened"
+        const val UPDATE_AVAILABLE = "update_available"
+        const val UPDATE_TAP = "update_tap"
+        const val PURCHASE_RESULT = "purchase_result"
+
+        fun create(context: Context): Analytics =
+            if (BuildConfig.ANALYTICS_ENABLED && hasFirebase(context)) FirebaseAnalyticsHost(context) else NoOpAnalytics
+
+        fun hasFirebase(context: Context): Boolean = runCatching {
+            FirebaseApp.getApps(context.applicationContext).isNotEmpty()
+        }.getOrDefault(false)
+
+        fun flagString(enabled: Boolean): String = if (enabled) "1" else "0"
     }
 }
 
 object NoOpAnalytics : Analytics {
     override fun event(name: String, params: Map<String, Any?>) = Unit
+}
+
+class FirebaseAnalyticsHost(context: Context) : Analytics {
+    private val fa = runCatching { FirebaseAnalytics.getInstance(context.applicationContext) }.getOrNull()
+    private val crash = runCatching { FirebaseCrashlytics.getInstance() }.getOrNull()
+
+    override fun event(name: String, params: Map<String, Any?>) {
+        runCatching { fa?.logEvent(name, params.toBundle()) }
+    }
+
+    override fun recordError(t: Throwable) {
+        runCatching { crash?.recordException(t) }
+    }
+
+    override fun setUserProperty(key: String, value: String) {
+        runCatching {
+            fa?.setUserProperty(key, value)
+            crash?.setCustomKey(key, value)
+        }
+    }
+
+    private fun Map<String, Any?>.toBundle(): Bundle = Bundle().apply {
+        for ((k, v) in this@toBundle) when (v) {
+            null -> {}
+            is String -> putString(k, v)
+            is Int -> putLong(k, v.toLong())
+            is Long -> putLong(k, v)
+            is Float -> putDouble(k, v.toDouble())
+            is Double -> putDouble(k, v)
+            is Boolean -> putLong(k, if (v) 1L else 0L)
+            else -> putString(k, v.toString())
+        }
+    }
 }

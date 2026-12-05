@@ -17,11 +17,14 @@ object Scoring {
 
     fun pointsFor(combo: Int): Int = BASE_POINTS * combo.coerceAtLeast(1)
 
-    fun heartsLeft(blockedTaps: Int): Int = (MAX_HEARTS - blockedTaps.coerceAtLeast(0)).coerceAtLeast(0)
+    @JvmOverloads
+    fun heartsLeft(blockedTaps: Int, bonusHearts: Int = 0): Int =
+        ((MAX_HEARTS + bonusHearts.coerceAtLeast(0)) - blockedTaps.coerceAtLeast(0)).coerceAtLeast(0)
 
-    /** Stars for a board: 5 minus hearts lost minus hints used, at least 1; 0 when the board was lost. */
-    fun starsFor(blockedTaps: Int, hintsUsed: Int = 0): Int {
-        if (heartsLeft(blockedTaps) == 0) return 0
+    /** Stars for a board: 5 minus hearts lost minus hints used, at least 1; 0 when no hearts remain. */
+    @JvmOverloads
+    fun starsFor(blockedTaps: Int, hintsUsed: Int = 0, bonusHearts: Int = 0): Int {
+        if (heartsLeft(blockedTaps, bonusHearts) == 0) return 0
         return (MAX_STARS - blockedTaps.coerceAtLeast(0) - hintsUsed.coerceAtLeast(0)).coerceIn(1, MAX_STARS)
     }
 }

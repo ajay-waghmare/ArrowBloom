@@ -34,10 +34,13 @@ import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.window.Dialog
+import com.aweagle.arrowbloom.ui.theme.GoldText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -123,9 +126,25 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                     Spacer(Modifier.width(5.dp))
                     Text(state.remainingArrows.toString(), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                HeartsRow(state.heartsLeft, Modifier.debugLongPress { vm.debugWrongTap() })
-                Chip {
-                    Text(stringResource(difficultyRes(state.difficulty)), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                HeartsRow(state.heartsLeft, Modifier.debugLongPress { vm.debugWrongTap() }, maxHearts = state.maxHeartsThisRun.coerceAtLeast(3))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (state.combo >= 2) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = accent.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                stringResource(R.string.combo_chip, state.combo),
+                                color = accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                    Chip {
+                        Text(stringResource(difficultyRes(state.difficulty)), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
 
@@ -141,22 +160,35 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                 )
             }
 
-            // Board
-            key(state.boardSeq) {
-                ArrowCanvas(
-                    board = state.board,
-                    palette = state.palette,
-                    escapeEvent = state.escapeEvent,
-                    blockedEvent = state.blockedEvent,
-                    hintArrowId = state.hintArrowId,
-                    showGrid = state.showGrid,
-                    contentDescription = stringResource(R.string.a11y_board, state.board.rows, state.board.cols, state.remainingArrows),
-                    onArrowTapped = vm::onArrowTapped,
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
-                )
+            // Board or async puzzle prep
+            if (state.isLoadingBoard) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = accent)
+                        Spacer(Modifier.height(10.dp))
+                        Text(stringResource(R.string.loading_board), color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else {
+                key(state.boardSeq) {
+                    ArrowCanvas(
+                        board = state.board,
+                        palette = state.palette,
+                        arrowStyle = state.arrowStyle,
+                        escapeEvent = state.escapeEvent,
+                        blockedEvent = state.blockedEvent,
+                        hintArrowId = state.hintArrowId,
+                        guidedArrowId = state.guidedArrowId,
+                        showGrid = state.showGrid,
+                        contentDescription = stringResource(R.string.a11y_board, state.board.rows, state.board.cols, state.remainingArrows),
+                        onArrowTapped = vm::onArrowTapped,
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
+                    )
+                }
             }
 
             // Controls
+            val totalHints = state.hintsRemaining + state.hintBank
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally),
@@ -166,15 +198,16 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                     icon = Icons.Filled.Lightbulb,
                     label = stringResource(R.string.hint),
                     accent = accent,
-                    badge = state.hintsRemaining,
+                    badge = totalHints,
                     active = state.hintArrowId != null,
-                    enabled = state.hintsRemaining > 0,
+                    enabled = true,
                 ) { vm.hint() }
                 RoundAction(Icons.Filled.Tag, stringResource(R.string.grid), accent, active = state.showGrid) { vm.toggleGrid() }
                 RoundAction(Icons.Filled.Refresh, stringResource(R.string.restart), accent) { vm.restart() }
             }
         }
 
+        if (state.showHintOfferDialog) HintOfferDialog(state, vm)
         if (state.failed && state.outcome == null) FailOverlay(state, vm)
         state.outcome?.let { OutcomeOverlay(it, state, vm) }
         ToastHost(state, vm)
@@ -190,6 +223,8 @@ private fun difficultyRes(d: Difficulty): Int = when (d) {
     Difficulty.NORMAL -> R.string.difficulty_normal
     Difficulty.HARD -> R.string.difficulty_hard
     Difficulty.EXPERT -> R.string.difficulty_expert
+    Difficulty.MASTER -> R.string.difficulty_master
+    Difficulty.GRANDMASTER -> R.string.difficulty_grandmaster
 }
 
 @Composable
@@ -203,12 +238,13 @@ private fun Chip(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     }
 }
 
-/** Three hearts; a lost one empties with a little bounce. */
+/** Three hearts (or up to 5 with bonus revive hearts); lost ones empty cleanly. */
 @Composable
-fun HeartsRow(hearts: Int, modifier: Modifier = Modifier, size: Int = 28) {
+fun HeartsRow(hearts: Int, modifier: Modifier = Modifier, size: Int = 28, maxHearts: Int = Scoring.MAX_HEARTS) {
+    val count = maxOf(Scoring.MAX_HEARTS, maxHearts, hearts).coerceAtMost(5)
     val desc = stringResource(R.string.a11y_hearts, hearts)
-    Row(modifier.clearAndSetSemantics { contentDescription = desc }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(Scoring.MAX_HEARTS) { i ->
+    Row(modifier.clearAndSetSemantics { contentDescription = desc }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(count) { i ->
             val alive = i < hearts
             val scale by animateFloatAsState(
                 targetValue = if (alive) 1f else 0.82f,

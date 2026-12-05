@@ -47,21 +47,36 @@ class GameEngine(
         private set
     var hintsUsed: Int = 0
         private set
+    var bonusHearts: Int = 0
+        private set
+    var revivesUsed: Int = 0
+        private set
 
     private val history = ArrayList<Int>()
 
     /**
      * The run so far: escaped arrow ids in order, with [BLOCKED_MARK] where a wrong tap
-     * happened. Replaying it rebuilds the exact hearts, score and combo after a process death.
+     * happened and [REVIVE_MARK] where bonus hearts were granted. Replaying it rebuilds the
+     * exact hearts, score and combo after a process death.
      */
     val escapeOrder: List<Int> get() = history
 
     val isLevelCompleted: Boolean get() = board.isCompleted
-    val heartsLeft: Int get() = Scoring.heartsLeft(blockedTaps)
+    val heartsLeft: Int get() = Scoring.heartsLeft(blockedTaps, bonusHearts)
     val isFailed: Boolean get() = heartsLeft == 0 && !board.isCompleted
     val remainingArrowsCount: Int get() = board.activeArrows.size
     val totalArrowsCount: Int get() = board.totalArrows
-    val starsSoFar: Int get() = Scoring.starsFor(blockedTaps, hintsUsed)
+    val starsSoFar: Int get() = Scoring.starsFor(blockedTaps, hintsUsed, bonusHearts)
+
+    /** Grants [hearts] extra chances (from Rewarded Ad or Coins) when hearts reach 0. */
+    fun revive(hearts: Int = REVIVE_HEARTS): Boolean {
+        if (board.isCompleted || heartsLeft > 0 || hearts <= 0) return false
+        bonusHearts += hearts
+        revivesUsed += 1
+        combo = 0
+        repeat(hearts) { history.add(REVIVE_MARK) }
+        return true
+    }
 
     fun onCellTapped(pos: GridPos): TapResult {
         val arrow = board.getArrowAt(pos) ?: return TapResult.EmptyCell
@@ -141,6 +156,11 @@ class GameEngine(
                 history.add(BLOCKED_MARK)
                 continue
             }
+            if (id == REVIVE_MARK) {
+                bonusHearts++
+                history.add(REVIVE_MARK)
+                continue
+            }
             val arrow = board.getArrowById(id) ?: break
             if (arrow.state == ArrowState.ESCAPED) continue
             if (CollisionDetector.checkEscape(arrow, board) !is EscapeResult.CanEscape) break
@@ -148,6 +168,7 @@ class GameEngine(
             applied++
         }
         blockedTaps = maxOf(blocked, blockedTapsBefore.coerceAtLeast(0))
+        revivesUsed = ((bonusHearts + REVIVE_HEARTS - 1) / REVIVE_HEARTS).coerceAtLeast(0)
         movesCount = applied + blockedTaps
         return applied
     }
@@ -155,5 +176,8 @@ class GameEngine(
     companion object {
         /** Sentinel in [escapeOrder] for a wrong tap. Arrow ids start at 1. */
         const val BLOCKED_MARK = -1
+        /** Sentinel in [escapeOrder] for 1 bonus heart granted on revive. */
+        const val REVIVE_MARK = -2
+        const val REVIVE_HEARTS = 2
     }
 }

@@ -62,6 +62,30 @@ class GameEngineTest {
         assertEquals(TapResult.Ignored, e.onArrowTapped(2))
     }
 
+    @Test fun multipleRevives_restoreHearts_andSurviveSaveRestore() {
+        val e = engine()
+        repeat(3) { e.onArrowTapped(1) }
+        assertTrue(e.isFailed)
+        assertTrue(e.revive(2))
+        assertFalse(e.isFailed)
+        assertEquals(2, e.heartsLeft)
+        assertEquals(1, e.revivesUsed)
+
+        // Spend 2 more hearts, then revive a second time cleanly
+        e.onArrowTapped(1)
+        val secondFail = e.onArrowTapped(1) as TapResult.Blocked
+        assertTrue(secondFail.isFailed)
+        assertTrue(e.revive(2))
+        assertEquals(2, e.heartsLeft)
+        assertEquals(2, e.revivesUsed)
+
+        val restored = engine()
+        restored.restore(e.escapeOrder.toList(), blockedTapsBefore = e.blockedTaps, hintsUsedBefore = e.hintsUsed)
+        assertEquals(2, restored.heartsLeft)
+        assertEquals(4, restored.bonusHearts)
+        assertEquals(2, restored.revivesUsed)
+    }
+
     @Test fun hints_costStars_andAreRestored() {
         val e = engine(withC = true)
         assertEquals(2, e.useHint())

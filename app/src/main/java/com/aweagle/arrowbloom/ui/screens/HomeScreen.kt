@@ -24,15 +24,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarRate
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.aweagle.arrowbloom.ui.Screen
+import com.aweagle.arrowbloom.ui.theme.SurfaceBorder
+import com.aweagle.arrowbloom.ui.theme.SurfaceCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +86,7 @@ import com.aweagle.arrowbloom.ui.theme.TextPrimary
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
 
 @Composable
-fun HomeScreen(state: GameUiState, vm: GameViewModel) {
+fun HomeScreen(state: GameUiState, vm: GameViewModel, onRequestNotifications: () -> Unit = {}) {
     val context = LocalContext.current
     val res = context.resources
     var showHowTo by remember { mutableStateOf(false) }
@@ -89,12 +99,26 @@ fun HomeScreen(state: GameUiState, vm: GameViewModel) {
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = SurfaceCard,
+                    modifier = Modifier
+                        .border(1.dp, SurfaceBorder, RoundedCornerShape(12.dp))
+                        .clickable { vm.selectTab(Screen.SHOP) },
+                ) {
+                    Text(
+                        stringResource(R.string.coins_badge, state.coins) + " · ${state.hintBank}★H",
+                        color = GoldText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { vm.feedback.tap(); vm.openSettings() }) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings), tint = accent)
@@ -116,11 +140,14 @@ fun HomeScreen(state: GameUiState, vm: GameViewModel) {
             SectionCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.journey).uppercase(), color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                        Text(
+                            "${stringResource(R.string.journey).uppercase()} · ${stringResource(R.string.tier_badge, state.gardenTier).uppercase()}",
+                            color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp,
+                        )
                         Spacer(Modifier.height(2.dp))
                         Text(stringResource(state.gardenNameRes), color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            if (state.gardenSize > 0) stringResource(R.string.level_of, state.gardenPosition, state.gardenSize) else stringResource(R.string.level_n, state.currentLevel),
+                            if (state.gardenSize > 0) "Level ${state.currentLevel} (${state.gardenPosition}/${state.gardenSize})" else stringResource(R.string.level_n, state.currentLevel),
                             color = TextSecondary, style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -149,6 +176,85 @@ fun HomeScreen(state: GameUiState, vm: GameViewModel) {
                     container = accent,
                     onClick = { vm.feedback.tap(); vm.playOrContinue() },
                 )
+            }
+
+            if (state.updateAvailable) {
+                Spacer(Modifier.height(10.dp))
+                SectionCard(Modifier.clickable { vm.tapUpdateBanner() }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = accent)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(if (state.updateDownloaded) R.string.update_banner_ready else R.string.update_banner_avail),
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+            }
+
+            if (state.showHomeRateCard) {
+                Spacer(Modifier.height(10.dp))
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.StarRate, contentDescription = null, tint = StarGold, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.rate_card_title), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.rate_card_body), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton(stringResource(R.string.rate_card_cta), container = accent, modifier = Modifier.weight(1f), onClick = { vm.rateAppOnStore() })
+                        SoftButton(stringResource(R.string.not_now), modifier = Modifier.weight(0.6f), onClick = { vm.dismissHomeRateCard() })
+                    }
+                }
+            }
+
+            if (state.showNotifCard) {
+                Spacer(Modifier.height(10.dp))
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = dailyAccent, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.notif_card_title), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.notif_card_body), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton(stringResource(R.string.notif_card_allow), container = dailyAccent, modifier = Modifier.weight(1f), onClick = onRequestNotifications)
+                        SoftButton(stringResource(R.string.not_now), modifier = Modifier.weight(0.6f), onClick = { vm.dismissNotifCard() })
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Lucky Bloom Chest (hourly free reward + optional 2x video)
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = StarGold, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.lucky_chest_title), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        val mins = ((state.luckyChestRemainingMs + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+                        Text(
+                            if (state.luckyChestReady) stringResource(R.string.lucky_chest_ready_desc)
+                            else stringResource(R.string.lucky_chest_wait, mins),
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+                if (state.luckyChestReady) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SoftButton(stringResource(R.string.claim_free), modifier = Modifier.weight(1f), onClick = { vm.claimLuckyChest(doubled = false) })
+                        PrimaryButton(stringResource(R.string.claim_2x_ad), container = accent, modifier = Modifier.weight(1f), onClick = { vm.claimLuckyChest(doubled = true) })
+                    }
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -223,7 +329,7 @@ fun HomeScreen(state: GameUiState, vm: GameViewModel) {
             TextButton(onClick = { vm.feedback.tap(); showHowTo = true }) {
                 Text(stringResource(R.string.how_to_play), color = TextSecondary, style = MaterialTheme.typography.labelLarge)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(92.dp))
         }
 
         if (showHowTo) HowToPlayDialog(onDismiss = { showHowTo = false })
