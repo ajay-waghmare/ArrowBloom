@@ -14,16 +14,17 @@ This document is the **authoritative engineering reference** and **mandatory pre
 * **Risk / Blocker Prevented:** Pushing Firebase (`Analytics`, `Crashlytics`, `Messaging`, `Remote Config`), AdMob (`AD_ID`, `INTERNET`), or Play Billing directly onto Closed Testing Alpha while Play Console's declared App Content is **`App doesn't collect or share data / Contains no ads / No AD_ID`** risks Play policy rejection and disrupting the `14`-day Closed Alpha production gate.
 * **Resolution Applied (`Option B`, `1.0.1 vc5`, `release/2026-10-20-line-arrows`):**
   1. Shipped pure offline gameplay/meta-progression (`2,000+` levels, `101` Gardens, `5`-tab hub, Star/Lucky Chests, Quests, `14` Achievements, `6` Styles) in **`1.0.1 (5)`** with **`ADS_ENABLED=false`**, **`ANALYTICS_ENABLED=false`**, **`BILLING_ENABLED=false`**, **`VIBRATE`-only manifest** (`0` `INTERNET`/`AD_ID`/`POST_NOTIFICATIONS`), and zero third-party SDKs (`2,362,892` B signed AAB).
-  2. Kept full-SDK `1.1.0` work safely isolated on **`feat/v1.1-engagement-upgrade` (`b5c3f7f`)** for post-`~Dec 12` **`versionCode >= 6`** AFTER updating Play Data Safety, Ads, `AD_ID`, Firebase (`arrow-bloom`), live AdMob units, and `arrow-bloom-privacy.html`.
+  2. Kept full-SDK `1.1.0` work safely isolated on **`feat/v1.1-engagement-upgrade`** for post-`~Dec 12` **`versionCode >= 6`** AFTER updating Play Data Safety, Ads, `AD_ID`, Firebase (`arrow-bloom`), live AdMob units, and `arrow-bloom-privacy.html`.
 * **Permanent Rule:** NEVER add `INTERNET`, `AD_ID`, `POST_NOTIFICATIONS`, Firebase, AdMob, or Billing libraries to `release/2026-10-20-line-arrows` before Play Production approval AND Console Data Safety / `app-ads.txt` / `arrow-bloom-privacy.html` updates land in the same release.
 
 ---
 
 ### Incident #AB-002: Cross-Game Inherited Preload Waste Risk (`BB-BUG-01` / `BB-BUG-03`) on `feat/v1.1`
-* **Date Discovered:** December 5, 2026 (from Block Bloom 29-day `admob-report.csv` audit)
-* **Affected Branch:** `feat/v1.1-engagement-upgrade` (`b5c3f7f`, **unreleased**)
-* **Why Critical:** `feat/v1.1` cloned Block Bloom's `AdMobAdHost` / `GameViewModel` preload pattern (`preloadRewarded("game_start")`, `"resume"`, `"after_show"`), which caused `82.5%` wasted Rewarded matches (`1,071 / 1,298`) and `128` lost US `$98.75`-eCPM opportunities on Block Bloom, plus unbounded Banner `NO_FILL` retries in low-fill regions.
-* **Permanent Rule (`Mandatory Before Launching 1.1.0 vc6+`):** Replace eager Rewarded/Interstitial preloading with high-intent preloading (board difficulty / Fail / low hearts / empty hint bank) and add exponential `NO_FILL` Banner backoff (`30m -> 2h -> 6h`) before `1.1.0` ships.
+* **Date Discovered & Code-Fixed:** December 5, 2026 (from Block Bloom 29-day `admob-report.csv` audit)
+* **Affected Branch:** `feat/v1.1-engagement-upgrade` (**code fixed Dec 5, unreleased**; pure non-SDK rules mirrored to `release/2026-10-20-line-arrows`)
+* **Why Critical:** `feat/v1.1` cloned Block Bloom's `AdMobAdHost` / `GameViewModel` preload pattern (`preloadRewarded("game_start")`, `"resume_board"`, `"after_show"`), which caused `82.5%` wasted Rewarded matches (`1,071 / 1,298`) and `128` lost US `$98.75`-eCPM opportunities on Block Bloom, plus unbounded Banner `NO_FILL` retries in low-fill regions.
+* **Code Fix Verified (`Dec 5, 21:09 IST`):** Implemented `AdPreloadRules.kt` (`near_fail`, `near_win`, `low_hints`, `need_hints`, `lucky_chest`, `shop_open`, `calendar_open`, `quest_claim`), removed all `game_start`/`resume_board`/`after_show`/`maybeShowInterstitial` loops, added `isShowingFullScreenAd` lock + `8s` timeout + `!adBusy` debouncing across UI CTAs, upgraded `BannerRules` to `30m -> 2h -> 6h` capped backoff, and translated `107` missing `v1.1` strings (`186/186` x `6` locales, `:app:lintRelease` = `0` errors).
+* **Permanent Rule (`Mandatory Before Launching 1.1.0 vc6+`):** Never reintroduce `onResume`/`game_start`/`after_show` ad preloads, and verify Gate 4 live Crashlytics/AdMob show-rate once `1.1.0` reaches Production.
 
 ---
 
@@ -42,7 +43,7 @@ Every release must pass **all 4 Gates** before uploading or rolling out on Googl
 - [ ] **Store Media Parity:** Ensure `en-US` & key locales include `7"` and `10"` tablet screenshots + `13s` promo video (`Apply for production` requirement) and `<= 500`-char release notes.
 
 ### Gate 3: Build, `16 KB`, Signing & Manifest Proof
-- [ ] **Gradle Release Verification:** `$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; .\gradlew.bat :app:testReleaseUnitTest :app:lintVitalRelease :app:bundleRelease --rerun-tasks` passes with **`0` unit test failures** and clean lint.
+- [ ] **Gradle Release Verification:** `$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; .\gradlew.bat :app:testReleaseUnitTest :app:lintRelease :app:bundleRelease --rerun-tasks` passes with **`0` unit test failures** and **`0` lint errors**.
 - [ ] **Signing & `16 KB` Check:** Verify `jarsigner -verify <aab>` -> `jar verified.` and `node ../BlockBloom/tools/check-16kb.js <aab>` -> **`0 .so` files** (`16 KB` clean), `targetSdk = 36`, `versionCode` bumped (`next available = 6+`).
 - [ ] **Merged Manifest Audit:** Inspect `C:\Users\Ajay\.build-arrowbloom\app\intermediates\merged_manifest\release\processReleaseMainManifest\AndroidManifest.xml` to verify exact permissions, `versionCode`, and `versionName`.
 

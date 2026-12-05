@@ -308,7 +308,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val e = engine
         if (e != null && !e.isLevelCompleted && !e.isFailed && _uiState.value.hasSavedRun) {
             _uiState.update { gameState(it).copy(screen = Screen.GAME) }
-            adHost.preloadRewarded("resume_board")
         } else {
             startLevel(prefs.currentLevel)
         }
@@ -380,8 +379,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         analytics.event(Analytics.GAME_START, mapOf("mode" to runMode.name, "level" to lvl))
         prefs.gamesPlayed += 1
-        // Smart Show-Rate Discipline: preload rewarded ONLY when entering active gameplay.
-        adHost.preloadRewarded("game_start")
+        // Just-In-Time Show-Rate Discipline (AB-BUG-01): offline Closed Alpha uses NoOpAdHost.
         if (runMode == RunMode.LEVEL) prefetchNextLevel(lvl + 1)
 
         saveRun()

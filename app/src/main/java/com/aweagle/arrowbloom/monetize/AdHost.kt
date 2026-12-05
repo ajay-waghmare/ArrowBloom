@@ -8,7 +8,10 @@ import android.util.Log
 interface AdHost {
     val adsRemoved: Boolean
     val rewardedReady: Boolean get() = true
-    fun preloadRewarded(trigger: String = "game_start") {}
+    val rewardedLoading: Boolean get() = false
+    val rewardedCanRequest: Boolean get() = true
+    fun preloadRewarded(trigger: String = "near_offer") {}
+    fun preloadInterstitial(trigger: String = "level_end") {}
     var onRewardedReadyChanged: ((Boolean) -> Unit)?
         get() = null
         set(_) {}

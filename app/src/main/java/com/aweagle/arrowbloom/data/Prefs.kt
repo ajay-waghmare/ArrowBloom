@@ -209,6 +209,10 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getLong(KEY_BANNER_COOLDOWN_MS, 0L)
         set(value) = sp.edit { putLong(KEY_BANNER_COOLDOWN_MS, value.coerceAtLeast(0L)) }
 
+    var bannerCooldownLevel: Int
+        get() = sp.getInt(KEY_BANNER_COOLDOWN_LEVEL, 0)
+        set(value) = sp.edit { putInt(KEY_BANNER_COOLDOWN_LEVEL, value.coerceAtLeast(0)) }
+
     var notificationsOn: Boolean
         get() = sp.getBoolean(KEY_NOTIF_ON, true)
         set(value) = sp.edit { putBoolean(KEY_NOTIF_ON, value) }
@@ -328,6 +332,7 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_ADS_REMOVED = "ads_removed"
         private const val KEY_BANNER_FAILS = "banner_fails"
         private const val KEY_BANNER_COOLDOWN_MS = "banner_cooldown_ms"
+        private const val KEY_BANNER_COOLDOWN_LEVEL = "banner_cooldown_level"
         private const val KEY_NOTIF_ON = "notifications_on"
         private const val KEY_NOTIF_CARD_SHOWN = "notif_card_shown"
         private const val KEY_NOTIF_CARD_DAY = "notif_card_day"
