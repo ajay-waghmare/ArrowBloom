@@ -41,6 +41,7 @@ import com.aweagle.arrowbloom.audio.Feedback
 import com.aweagle.arrowbloom.audio.MusicEngine
 import com.aweagle.arrowbloom.monetize.AdHost
 import com.aweagle.arrowbloom.monetize.AdMobAdHost
+import com.aweagle.arrowbloom.monetize.AdPreloadRules
 import com.aweagle.arrowbloom.monetize.AdsConfig
 import com.aweagle.arrowbloom.monetize.BillingHost
 import com.aweagle.arrowbloom.monetize.LuckyChestTimer
@@ -308,12 +309,32 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (tab == Screen.HOME || tab == Screen.GARDENS || tab == Screen.CALENDAR || tab == Screen.QUESTS || tab == Screen.SHOP) {
             saveRun()
             _uiState.update { refreshHome(it.copy(screen = tab)).copy(hintArrowId = null, showHintOfferDialog = false) }
+            preloadRewardedForTab(tab)
         }
     }
 
     fun goHome() {
         saveRun()
         _uiState.update { refreshHome(it.copy(screen = Screen.HOME)).copy(hintArrowId = null, showHintOfferDialog = false) }
+        preloadRewardedForTab(Screen.HOME)
+    }
+
+    private fun preloadRewardedForTab(tab: Screen) {
+        val state = _uiState.value
+        val trigger = when {
+            tab == Screen.SHOP -> "shop_open"
+            tab == Screen.CALENDAR -> "calendar_open"
+            tab == Screen.QUESTS && state.quests.any { it.claimable } -> "quest_claim"
+            tab == Screen.HOME && state.luckyChestReady -> "lucky_chest"
+            else -> return
+        }
+        maybePreloadRewarded(trigger)
+    }
+
+    private fun maybePreloadRewarded(trigger: String) {
+        if (!BuildConfig.ADS_ENABLED) return
+        if (adHost.rewardedReady || adHost.rewardedLoading) return
+        adHost.preloadRewarded(trigger)
     }
 
     fun openSettings() {
@@ -332,7 +353,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val e = engine
         if (e != null && !e.isLevelCompleted && !e.isFailed && _uiState.value.hasSavedRun) {
             _uiState.update { gameState(it).copy(screen = Screen.GAME) }
-            adHost.preloadRewarded("resume_board")
+            if (AdPreloadRules.shouldPreloadRewardedOnNearFail(
+                    adsEnabled = BuildConfig.ADS_ENABLED,
+                    heartsLeft = e.heartsLeft,
+                    canRevive = e.revivesUsed < adsConfig.maxRevivesPerBoard(),
+                    alreadyReady = adHost.rewardedReady,
+                    currentlyLoading = adHost.rewardedLoading,
+                )
+            ) {
+                adHost.preloadRewarded("near_fail")
+            }
         } else {
             startLevel(prefs.currentLevel)
         }
@@ -404,8 +434,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         analytics.event(Analytics.GAME_START, mapOf("mode" to runMode.name, "level" to lvl))
         prefs.gamesPlayed += 1
-        // Smart Show-Rate Discipline: preload rewarded ONLY when entering active gameplay.
-        adHost.preloadRewarded("game_start")
+        // Just-In-Time Show-Rate Discipline (AB-BUG-01): wait for real near-offer intent signals
+        // (`near_fail`, `near_win`, `need_hints`, hub CTAs) instead of preloading every board start.
         if (runMode == RunMode.LEVEL) prefetchNextLevel(lvl + 1)
 
         saveRun()
@@ -490,6 +520,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         saveRun()
+        if (AdPreloadRules.shouldPreloadRewardedNearWin(
+                adsEnabled = BuildConfig.ADS_ENABLED,
+                remainingArrows = e.remainingArrowsCount,
+                wonAlready = result.isLevelCompleted,
+                alreadyReady = adHost.rewardedReady,
+                currentlyLoading = adHost.rewardedLoading,
+            )
+        ) {
+            adHost.preloadRewarded("near_win")
+        }
         if (result.isLevelCompleted) {
             viewModelScope.launch {
                 delay(COMPLETE_DELAY_MS)
@@ -511,7 +551,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 hintArrowId = null,
             )
         }
-        if (result.isFailed) prefs.savedRun = null else saveRun()
+        if (result.isFailed) {
+            prefs.savedRun = null
+            if (e.revivesUsed < adsConfig.maxRevivesPerBoard()) {
+                maybePreloadRewarded("revive_offer")
+            }
+        } else {
+            saveRun()
+            if (AdPreloadRules.shouldPreloadRewardedOnNearFail(
+                    adsEnabled = BuildConfig.ADS_ENABLED,
+                    heartsLeft = e.heartsLeft,
+                    canRevive = e.revivesUsed < adsConfig.maxRevivesPerBoard(),
+                    alreadyReady = adHost.rewardedReady,
+                    currentlyLoading = adHost.rewardedLoading,
+                )
+            ) {
+                adHost.preloadRewarded("near_fail")
+            }
+        }
         val id = result.arrow.id
         viewModelScope.launch {
             delay(bumpDurationMs(result.freeSteps))
@@ -630,6 +687,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         analytics.event(Analytics.GAME_OVER, mapOf("won" to 1, "level" to level, "stars" to stars))
         _uiState.update { refreshHome(gameState(it)).copy(outcome = outcome, coachTextRes = null, guidedArrowId = null, hintArrowId = null) }
+        if (outcome.coinsEarned > 0) {
+            maybePreloadRewarded("win_double")
+        }
         maybeTriggerInAppReview(levelWon = true, level = level, perfectClear = stars == Scoring.MAX_STARS, dailyWon = mode == RunMode.DAILY)
     }
 
@@ -654,14 +714,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val boardLeft = _uiState.value.hintsRemaining
         if (boardLeft > 0) {
             applyHint(e, fromBank = false)
+            if (boardLeft == 1 && prefs.hintBank == 0) {
+                maybePreloadRewarded("low_hints")
+            }
             return
         }
         if (prefs.hintBank > 0) {
             prefs.hintBank -= 1
             applyHint(e, fromBank = true)
+            if (prefs.hintBank == 0) {
+                maybePreloadRewarded("low_hints")
+            }
             return
         }
         _uiState.update { it.copy(showHintOfferDialog = true) }
+        maybePreloadRewarded("need_hints")
     }
 
     fun dismissHintOfferDialog() = _uiState.update { it.copy(showHintOfferDialog = false) }

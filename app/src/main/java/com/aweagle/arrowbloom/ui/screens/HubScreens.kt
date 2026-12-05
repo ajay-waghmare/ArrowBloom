@@ -352,6 +352,7 @@ fun CalendarScreen(state: GameUiState, vm: GameViewModel) {
                     text = stringResource(R.string.unlock_day_ad),
                     leading = Icons.Filled.PlayCircle,
                     container = accent,
+                    enabled = !state.adBusy,
                     onClick = { vm.playArchivedDailyWithAd(selectedDate) },
                 )
                 Spacer(Modifier.height(8.dp))
@@ -413,7 +414,7 @@ fun QuestsScreen(state: GameUiState, vm: GameViewModel) {
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SoftButton(stringResource(R.string.claim_free), onClick = { vm.claimQuest(idx, doubled = false) }, modifier = Modifier.weight(1f))
-                        PrimaryButton(stringResource(R.string.claim_2x_ad), container = accent, onClick = { vm.claimQuest(idx, doubled = true) }, modifier = Modifier.weight(1f))
+                        PrimaryButton(stringResource(R.string.claim_2x_ad), container = accent, enabled = !state.adBusy, onClick = { vm.claimQuest(idx, doubled = true) }, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -460,7 +461,7 @@ fun ShopScreen(state: GameUiState, vm: GameViewModel) {
         Spacer(Modifier.height(12.dp))
 
         SectionCard {
-            PrimaryButton(stringResource(R.string.shop_free_coins), leading = Icons.Filled.PlayCircle, container = accent, onClick = { vm.watchAdForCoins() })
+            PrimaryButton(stringResource(R.string.shop_free_coins), leading = Icons.Filled.PlayCircle, container = accent, enabled = !state.adBusy, onClick = { vm.watchAdForCoins() })
             Spacer(Modifier.height(10.dp))
             SoftButton(stringResource(R.string.shop_buy_hint_coins, Economy.HINT_COIN_COST), onClick = { vm.buyHintWithCoins() })
         }

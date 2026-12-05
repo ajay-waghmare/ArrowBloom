@@ -329,7 +329,17 @@ class WinBackReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        val ok = runCatching { NotificationManagerCompat.from(context).notify(kind.hashCode(), notif) }.isSuccess
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val ok = try {
+            NotificationManagerCompat.from(context).notify(kind.hashCode(), notif)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
         if (ok) Analytics.create(context).event(Analytics.REMINDER_SHOWN, mapOf("kind" to kind))
     }
 
@@ -353,10 +363,19 @@ class WinBackBootReceiver : BroadcastReceiver() {
 }
 
 class BloomMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         NotificationChannels.ensureAll(this)
         if (!WinBackScheduler.hasSystemPermission(this)) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         val title = message.notification?.title ?: message.data["title"] ?: getString(R.string.app_name)
         val body = message.notification?.body ?: message.data["body"] ?: getString(R.string.notif_daily_text)
         val open = PendingIntent.getActivity(
@@ -375,6 +394,10 @@ class BloomMessagingService : FirebaseMessagingService() {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        runCatching { NotificationManagerCompat.from(this).notify((System.currentTimeMillis() and 0x7FFF).toInt(), notif) }
+        try {
+            NotificationManagerCompat.from(this).notify((System.currentTimeMillis() and 0x7FFF).toInt(), notif)
+        } catch (_: SecurityException) {
+            // Permission revoked mid-flight; skip quietly.
+        }
     }
 }

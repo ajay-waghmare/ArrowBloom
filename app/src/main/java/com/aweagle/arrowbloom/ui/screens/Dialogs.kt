@@ -157,7 +157,7 @@ fun OutcomeOverlay(outcome: Outcome, state: GameUiState, vm: GameViewModel) {
         }
         Spacer(Modifier.height(18.dp))
         if (!outcome.coinsDoubled && outcome.coinsEarned > 0) {
-            SoftButton(stringResource(R.string.double_coins_ad, outcome.coinsEarned), onClick = { vm.watchAdToDoubleWinCoins() })
+            SoftButton(stringResource(R.string.double_coins_ad, outcome.coinsEarned), enabled = !state.adBusy, onClick = { vm.watchAdToDoubleWinCoins() })
             Spacer(Modifier.height(10.dp))
         }
         if (outcome.mode == RunMode.LEVEL) {
@@ -202,6 +202,7 @@ fun FailOverlay(state: GameUiState, vm: GameViewModel) {
                 text = if (state.adBusy) stringResource(R.string.ad_loading_wait) else stringResource(R.string.revive_watch_ad),
                 leading = Icons.Filled.PlayCircle,
                 container = accent,
+                enabled = !state.adBusy,
                 onClick = { vm.reviveWithAd() },
             )
             if (state.coins >= Economy.REVIVE_COIN_COST) {
@@ -234,6 +235,7 @@ fun HintOfferDialog(state: GameUiState, vm: GameViewModel) {
             text = if (state.adBusy) stringResource(R.string.ad_loading_wait) else stringResource(R.string.watch_ad_hints),
             leading = Icons.Filled.PlayCircle,
             container = state.palette.accent,
+            enabled = !state.adBusy,
             onClick = { vm.watchAdForHints() },
         )
         Spacer(Modifier.height(10.dp))

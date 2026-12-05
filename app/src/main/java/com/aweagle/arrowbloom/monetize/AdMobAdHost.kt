@@ -25,11 +25,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Production AdMob integration for Arrow Bloom (`Mintegral`, `Meta`, `Vungle/Liftoff`, `AdMob`).
  *
- * Show-Rate Discipline:
- * - Rewarded videos are preloaded on `game_start` (NOT `onResume`) so idle home/settings checks
- *   do not burn matched requests and degrade bidder quality.
- * - Never blocks main thread lifecycle (`onCreate`/`onResume`); initializes off main thread with
- *   `applicationContext`.
+ * Just-In-Time Show-Rate Discipline (`AB-BUG-01`):
+ * - Zero blind lifecycle preloads (`onResume`, `game_start`, `resume_board`, `after_show`).
+ * - Rewarded & Interstitial ads preload only on real gameplay/UI intent signals so match rates
+ *   do not silently expire unseen while protecting main UI thread & full-screen lock invariants.
  */
 class AdMobAdHost(
     private val context: Context,
@@ -42,6 +41,12 @@ class AdMobAdHost(
     override val adsRemoved: Boolean get() = adsRemovedProvider()
     var onFullScreenAdClosed: (() -> Unit)? = null
     override var onRewardedReadyChanged: ((Boolean) -> Unit)? = null
+
+    override val rewardedLoading: Boolean get() = isRewardedLoading
+    override val rewardedCanRequest: Boolean
+        get() = BuildConfig.ADS_ENABLED &&
+            isInitialized.get() &&
+            (rewardedReady || RewardedRules.backoffOver(System.currentTimeMillis(), rewardedFailedAt))
 
     override val rewardedReady: Boolean
         get() {
@@ -66,9 +71,33 @@ class AdMobAdHost(
     private val initStarted = AtomicBoolean(false)
     private val isInitialized = AtomicBoolean(false)
     private val consentStarted = AtomicBoolean(false)
+    private val isShowingFullScreenAd = AtomicBoolean(false)
+    @Volatile private var fullScreenShowStartedAt = 0L
     private val main = Handler(Looper.getMainLooper())
     private var isRewardedLoading = false
     private var isInterstitialLoading = false
+
+    private fun tryAcquireFullScreenShow(): Boolean {
+        if (isShowingFullScreenAd.compareAndSet(false, true)) {
+            fullScreenShowStartedAt = System.currentTimeMillis()
+            return true
+        }
+        val elapsed = System.currentTimeMillis() - fullScreenShowStartedAt
+        if (elapsed >= FULLSCREEN_LOCK_TIMEOUT_MS) {
+            fullScreenShowStartedAt = System.currentTimeMillis()
+            return true
+        }
+        return false
+    }
+
+    private fun isFullScreenShowActive(): Boolean {
+        if (!isShowingFullScreenAd.get()) return false
+        if (System.currentTimeMillis() - fullScreenShowStartedAt >= FULLSCREEN_LOCK_TIMEOUT_MS) {
+            isShowingFullScreenAd.set(false)
+            return false
+        }
+        return true
+    }
 
     private class PendingRewarded(
         val onReward: () -> Unit,
@@ -201,7 +230,7 @@ class AdMobAdHost(
 
     override fun showRewarded(onReward: () -> Unit, onFail: () -> Unit, onShown: () -> Unit) {
         val activity = activityRef.get()
-        if (!BuildConfig.ADS_ENABLED || activity == null) {
+        if (!BuildConfig.ADS_ENABLED || activity == null || !isInitialized.get() || isFullScreenShowActive()) {
             onFail()
             return
         }
@@ -212,6 +241,11 @@ class AdMobAdHost(
         }
         rewardedAd?.let { ad ->
             showLoadedRewarded(ad, onReward, onFail, onShown)
+            return
+        }
+
+        if (!RewardedRules.backoffOver(now, rewardedFailedAt) && !isRewardedLoading) {
+            onFail()
             return
         }
 
@@ -228,6 +262,10 @@ class AdMobAdHost(
 
     private fun showLoadedRewarded(ad: RewardedAd, onReward: () -> Unit, onFail: () -> Unit, onShown: () -> Unit) {
         val activity = activityRef.get() ?: run { onFail(); return }
+        if (!tryAcquireFullScreenShow()) {
+            onFail()
+            return
+        }
         rewardedAd = null
         rewardedLoadedAt = 0L
         main.post { onRewardedReadyChanged?.invoke(false) }
@@ -239,18 +277,18 @@ class AdMobAdHost(
             }
 
             override fun onAdDismissedFullScreenContent() {
+                isShowingFullScreenAd.set(false)
                 onFullScreenAdClosed?.invoke()
-                preloadRewarded("after_show")
             }
 
             override fun onAdFailedToShowFullScreenContent(e: AdError) {
+                isShowingFullScreenAd.set(false)
                 analyticsProvider().event(
                     Analytics.AD_FAILED_TO_LOAD,
                     mapOf("ad_format" to "rewarded_show", "error_code" to e.code.toString()),
                 )
                 rewardedFailedAt = System.currentTimeMillis()
                 onFail()
-                preloadRewarded("after_show")
             }
         }
         ad.show(activity) { item ->
@@ -262,6 +300,10 @@ class AdMobAdHost(
         }
     }
 
+    override fun preloadInterstitial(trigger: String) {
+        loadInterstitial(trigger)
+    }
+
     override fun maybeShowInterstitial(onDone: () -> Unit) {
         if (!BuildConfig.ADS_ENABLED || adsRemoved || !interstitialWantedProvider()) {
             onDone()
@@ -269,43 +311,53 @@ class AdMobAdHost(
         }
         val activity = activityRef.get()
         val ad = interstitialAd
-        if (ad == null || activity == null) {
+        if (ad == null || activity == null || !tryAcquireFullScreenShow()) {
             onDone()
-            loadInterstitial()
             return
         }
+        interstitialAd = null
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() {
                 analyticsProvider().event(Analytics.AD_SHOWN, mapOf("ad_format" to "interstitial"))
             }
 
             override fun onAdDismissedFullScreenContent() {
-                interstitialAd = null
+                isShowingFullScreenAd.set(false)
                 onFullScreenAdClosed?.invoke()
-                loadInterstitial()
                 onDone()
             }
 
             override fun onAdFailedToShowFullScreenContent(e: AdError) {
-                interstitialAd = null
+                isShowingFullScreenAd.set(false)
+                analyticsProvider().event(
+                    Analytics.AD_FAILED_TO_LOAD,
+                    mapOf("ad_format" to "interstitial_show", "error_code" to e.code.toString()),
+                )
                 onDone()
-                loadInterstitial()
             }
         }
         ad.show(activity)
     }
 
-    private fun loadInterstitial() {
+    private fun loadInterstitial(trigger: String) {
         if (!BuildConfig.ADS_ENABLED || !isInitialized.get() || adsRemoved || !interstitialWantedProvider() || interstitialAd != null || isInterstitialLoading) return
         val now = System.currentTimeMillis()
         if (!InterstitialRules.retryAllowed(now, interstitialFailedAt, interstitialFailures)) return
         isInterstitialLoading = true
+        val t0 = System.currentTimeMillis()
+        analyticsProvider().event(Analytics.AD_REQUESTED, mapOf("ad_format" to "interstitial", "trigger" to trigger))
         InterstitialAd.load(
             context.applicationContext,
             BuildConfig.ADMOB_INTERSTITIAL_ID,
             AdRequest.Builder().build(),
             object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(ad: InterstitialAd) {
+                    val latency = System.currentTimeMillis() - t0
+                    val source = ad.responseInfo.loadedAdapterResponseInfo?.adSourceName ?: "unknown"
+                    analyticsProvider().event(
+                        Analytics.AD_LOADED,
+                        mapOf("ad_format" to "interstitial", "latency_ms" to latency, "ad_source" to source),
+                    )
                     interstitialAd = ad
                     isInterstitialLoading = false
                     interstitialFailedAt = 0L
@@ -313,6 +365,10 @@ class AdMobAdHost(
                 }
 
                 override fun onAdFailedToLoad(e: LoadAdError) {
+                    analyticsProvider().event(
+                        Analytics.AD_FAILED_TO_LOAD,
+                        mapOf("ad_format" to "interstitial", "error_code" to e.code.toString(), "reason" to "code_${e.code}"),
+                    )
                     interstitialAd = null
                     isInterstitialLoading = false
                     interstitialFailedAt = System.currentTimeMillis()
@@ -329,6 +385,7 @@ class AdMobAdHost(
 
     companion object {
         private const val TAG = "AdMobAdHost"
-        private const val ON_DEMAND_TIMEOUT_MS = 12_000L
+        private const val ON_DEMAND_TIMEOUT_MS = 8_000L
+        private const val FULLSCREEN_LOCK_TIMEOUT_MS = 120_000L
     }
 }

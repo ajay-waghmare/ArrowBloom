@@ -25,27 +25,44 @@ object InterstitialRules {
     }
 }
 
-/** Pure backoff rules for Banner NO_FILL cooldown (30m after 3 consecutive misses). */
+/** Pure exponential backoff rules for Banner NO_FILL cooldown (`30m -> 2h -> 6h` capped after 3 misses). */
 object BannerRules {
     const val MAX_CONSECUTIVE_FAILURES = 3
     const val NO_FILL_COOLDOWN_MS = 30 * 60_000L
+    const val COOLDOWN_L2_MS = 2 * 60 * 60_000L
+    const val MAX_COOLDOWN_MS = 6 * 60 * 60_000L
+    const val MAX_COOLDOWN_LEVEL = 3
 
-    data class BackoffState(val consecutiveFailures: Int = 0, val cooldownUntilMs: Long = 0L)
+    data class BackoffState(
+        val consecutiveFailures: Int = 0,
+        val cooldownUntilMs: Long = 0L,
+        val cooldownLevel: Int = 0,
+    )
+
+    /** Escalating cooldown duration for [level]: 1 -> 30m, 2 -> 2h, 3+ -> 6h. */
+    fun cooldownDurationMs(level: Int): Long = when {
+        level <= 1 -> NO_FILL_COOLDOWN_MS
+        level == 2 -> COOLDOWN_L2_MS
+        else -> MAX_COOLDOWN_MS
+    }
 
     fun isSuppressed(nowMs: Long, cooldownUntilMs: Long): Boolean {
         if (cooldownUntilMs <= 0L) return false
-        if (cooldownUntilMs - nowMs > NO_FILL_COOLDOWN_MS) return false
+        if (cooldownUntilMs - nowMs > MAX_COOLDOWN_MS) return false
         return nowMs < cooldownUntilMs
     }
 
-    fun onLoaded(): BackoffState = BackoffState(0, 0L)
+    fun onLoaded(): BackoffState = BackoffState(0, 0L, 0)
 
-    fun onFailed(nowMs: Long, currentFailures: Int): BackoffState {
+    @JvmOverloads
+    fun onFailed(nowMs: Long, currentFailures: Int, currentCooldownLevel: Int = 0): BackoffState {
+        val level = currentCooldownLevel.coerceAtLeast(0)
         val next = currentFailures.coerceAtLeast(0) + 1
         return if (next >= MAX_CONSECUTIVE_FAILURES) {
-            BackoffState(0, nowMs + NO_FILL_COOLDOWN_MS)
+            val nextLevel = (level + 1).coerceAtMost(MAX_COOLDOWN_LEVEL)
+            BackoffState(0, nowMs + cooldownDurationMs(nextLevel), nextLevel)
         } else {
-            BackoffState(next, 0L)
+            BackoffState(next, 0L, level)
         }
     }
 }

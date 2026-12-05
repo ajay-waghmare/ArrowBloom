@@ -252,7 +252,7 @@ fun HomeScreen(state: GameUiState, vm: GameViewModel, onRequestNotifications: ()
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SoftButton(stringResource(R.string.claim_free), modifier = Modifier.weight(1f), onClick = { vm.claimLuckyChest(doubled = false) })
-                        PrimaryButton(stringResource(R.string.claim_2x_ad), container = accent, modifier = Modifier.weight(1f), onClick = { vm.claimLuckyChest(doubled = true) })
+                        PrimaryButton(stringResource(R.string.claim_2x_ad), container = accent, modifier = Modifier.weight(1f), enabled = !state.adBusy, onClick = { vm.claimLuckyChest(doubled = true) })
                     }
                 }
             }
