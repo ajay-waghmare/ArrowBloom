@@ -13,6 +13,7 @@ const PROMO=/\b(free|best|top|#1|no\.?\s?1|grátis|gratis|gratuito|gratuit|melho
 let bad=false;
 for(const [lang,L] of Object.entries(B)){ console.log(`── ${lang}`);
  for(const k of Object.keys(LIM)){const n=len(L[k]);const ok=n>0&&n<=LIM[k];console.log(`   ${ok?'✓':'✗'} ${k.padEnd(16)} ${String(n).padStart(4)}/${LIM[k]}`);if(!ok)bad=true;}
+ if('video' in L){const v=String(L.video||'');const ok=/^https:\/\/(www\.)?(youtube\.com\/watch\?v=[\w-]+|youtu\.be\/[\w-]+)/.test(v);console.log(`   ${ok?'✓':'✗'} ${'video'.padEnd(16)} ${v}`);if(!ok)bad=true;}
  if(PROMO.test(L.title)){console.log(`   ✗ TITLE has a promotional term ("${L.title}")`);bad=true;}
  if(!/Arrow Bloom/.test(L.title)){console.log(`   ✗ TITLE missing Latin brand "Arrow Bloom"`);bad=true;}
 }
@@ -34,7 +35,9 @@ const H='androidpublisher.googleapis.com';
  const id=JSON.parse(mk.body).id; console.log(`\nedit ${id} opened${DRY?' (DRY RUN — will be discarded)':''}`);
  let fail=false;
  for(const [lang,L] of Object.entries(B)){
-  const body=JSON.stringify({language:lang,title:L.title,shortDescription:L.shortDescription,fullDescription:L.fullDescription});
+  const payload={language:lang,title:L.title,shortDescription:L.shortDescription,fullDescription:L.fullDescription};
+  if(L.video!==undefined)payload.video=L.video;
+  const body=JSON.stringify(payload);
   // Google returns a random 502 on these PUTs every few runs. Without a retry a single
   // transient error would leave one locale out of the edit, and the commit would then
   // publish a PARTIAL set - worse than failing outright.
@@ -45,7 +48,7 @@ const H='androidpublisher.googleapis.com';
     await new Promise(r=>setTimeout(r,800*tries));
   }
   let verified='';
-  if(put.status===200){const g=await req({method:'GET',hostname:H,path:`${base}/${id}/listings/${lang}`,headers:A});const x=JSON.parse(g.body);verified=(x.title===L.title&&x.shortDescription===L.shortDescription&&x.fullDescription===L.fullDescription)?'  read-back identical ✓':'  read-back DIFFERS ✗';if(!verified.includes('✓'))fail=true;} else fail=true;
+  if(put.status===200){const g=await req({method:'GET',hostname:H,path:`${base}/${id}/listings/${lang}`,headers:A});const x=JSON.parse(g.body);const videoOk=!('video' in L)||(x.video||'')===L.video;verified=(x.title===L.title&&x.shortDescription===L.shortDescription&&x.fullDescription===L.fullDescription&&videoOk)?'  read-back identical ✓':'  read-back DIFFERS ✗';if(!verified.includes('✓'))fail=true;} else fail=true;
   console.log(`listings.update ${lang.padEnd(6)} → HTTP ${put.status}${verified}${put.status!==200?'  '+put.body.slice(0,200):''}`);
  }
  const rb=await req({method:'GET',hostname:H,path:`${base}/${id}/listings`,headers:A});

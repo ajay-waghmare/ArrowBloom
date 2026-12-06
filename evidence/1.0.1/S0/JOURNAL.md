@@ -37,10 +37,10 @@
 * **Negative Rejection Suite (post-final edit, offline / zero edits opened):**
   * Unknown flags (`--onIy=tenInchScreenshots`, `--dryrun`, `--only=bogus`, `--root`, `extra-arg`): all **`exit=2`**.
   * Invalid image sets (`0` images, `900x1440` for 10-inch, `1080x2400` ratio `2.22`, `9` images): all **`exit=3`**.
-* **Live Commit Status (Images & `en-US` Copy Live; Video Pending User File Selection):**
-  * **Play Images (`--only=phoneScreenshots,sevenInchScreenshots,tenInchScreenshots`):** Committed live in edit `02609256293075229456` (`edits.commit -> HTTP 200`); post-commit `--list` archived in [upload-list-after.txt](upload-list-after.txt) (`icon 1`, `featureGraphic 1`, `phoneScreenshots 6`, `sevenInchScreenshots 4`, `tenInchScreenshots 4`).
-  * **`en-US` Store Listing:** Committed live in edit `13578350379494842471` (`edits.commit -> HTTP 200`, `read-back identical ✓`) and archived in [listing-live.txt](listing-live.txt).
-  * **YouTube Promo Video & Play Video Link:** YouTube Studio Upload dialog (`studio.youtube.com`) is open; automated `setInputFiles` is blocked on protected authentication pages by browser sandbox policy (`NAVIGATION_NEEDS_PERMISSION`), so `ArrowBloom_1.0.1_Promo_16x9.mp4` awaits manual file selection by Ajay before setting metadata/Public and attaching the resulting watch URL to `en-US` `video`.
+* **Live Commit Status (100% Complete — Images, `en-US` Copy & YouTube Promo Video Live):**
+  * **Play Images (`--only=phoneScreenshots,sevenInchScreenshots,tenInchScreenshots`):** Committed live in edit `02609256293075229456` (`edits.commit -> HTTP 200`); post-commit `--list` archived in [upload-list-after.txt](upload-list-after.txt) (`icon: 1`, `featureGraphic: 1`, `phoneScreenshots: 6`, `sevenInchScreenshots: 4`, `tenInchScreenshots: 4`).
+  * **YouTube Promo Video (`Public`):** Uploaded `ArrowBloom_1.0.1_Promo_16x9.mp4` cleanly (`14 s` HD/SD, `Not made for kids`, `Allow embedding = ON`, `Gaming`), published live at `https://www.youtube.com/watch?v=4muTY6JJsZA`.
+  * **`en-US` Store Listing + Video Link:** Updated `store/listing_v1.json` & `tools/play-listings-set-multi.js` (optional `video` field + read-back verification) and committed live in edit `02445762884605012920` (`edits.commit -> HTTP 200`, `read-back identical ✓`, `title 30/30`, `shortDescription 79/80`, `fullDescription 1495/4000`, `video https://www.youtube.com/watch?v=4muTY6JJsZA`), archived in [listing-live.txt](listing-live.txt). All `S0 / AB-BUG-04` store media deliverables are now live on Google Play (`S0 Done`).
 
 ## 3. Android 15/16 Non-Blocking Advisories Note (`S0 §3.3`)
 * Play Console surfaces **three non-blocking advisories** for `1.0.1`: edge-to-edge guidance, deprecated edge-to-edge APIs, and portrait orientation lock (`android:screenOrientation="portrait"`).
