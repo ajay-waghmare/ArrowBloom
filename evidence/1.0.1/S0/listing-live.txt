@@ -1,0 +1,11 @@
+── en-US
+   ✓ title              30/30
+   ✓ shortDescription   79/80
+   ✓ fullDescription  1495/4000
+
+edit 13578350379494842471 opened
+listings.update en-US  → HTTP 200  read-back identical ✓
+locales in edit: en-US, de-DE, es-ES, es-419, ja-JP, ko-KR, pt-BR, tr-TR
+edits.commit → HTTP 200
+
+✔ 1 listings COMMITTED in one edit (goes through Google review).
