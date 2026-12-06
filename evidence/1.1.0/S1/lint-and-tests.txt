@@ -1,0 +1,12 @@
+=== JUnit Unit Tests (post final edit) ===
+testDebugUnitTest: total=73, failures=0, skipped=1
+testReleaseUnitTest: total=73, failures=0, skipped=1
+  com.aweagle.arrowbloom.AllStringsTranslatedTest: tests=1, failures=0, skipped=0
+  com.aweagle.arrowbloom.data.PrefsTest: tests=1, failures=0, skipped=0
+  com.aweagle.arrowbloom.ui.design.ComfortTest: tests=1, failures=0, skipped=0
+  com.aweagle.arrowbloom.ui.design.GardenThemeTest: tests=3, failures=0, skipped=0
+  com.aweagle.arrowbloom.ui.design.WordArtSizeTest: tests=2, failures=0, skipped=0
+
+=== Android Lint (post final edit) ===
+lintDebug: 0 errors, 51 warnings, 2 hints
+lintRelease: 0 errors, 51 warnings, 2 hints

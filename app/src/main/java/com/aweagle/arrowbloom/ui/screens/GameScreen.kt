@@ -242,7 +242,7 @@ private fun Chip(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 @Composable
 fun HeartsRow(hearts: Int, modifier: Modifier = Modifier, size: Int = 28, maxHearts: Int = Scoring.MAX_HEARTS) {
     val count = maxOf(Scoring.MAX_HEARTS, maxHearts, hearts).coerceAtMost(5)
-    val desc = stringResource(R.string.a11y_hearts, hearts)
+    val desc = stringResource(R.string.a11y_hearts, hearts, count)
     Row(modifier.clearAndSetSemantics { contentDescription = desc }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         repeat(count) { i ->
             val alive = i < hearts

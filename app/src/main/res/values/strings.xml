@@ -83,10 +83,18 @@
     <!-- Settings -->
     <string name="settings">Settings</string>
     <string name="back">Back</string>
-    <string name="section_audio">Sound &amp; feel</string>
+    <string name="settings_section_sound">Sound</string>
     <string name="sound">Sound effects</string>
     <string name="music">Music</string>
-    <string name="haptics">Vibration</string>
+    <string name="settings_voice_praise">Voice praise</string>
+    <string name="settings_voice_needs_sound">Turn on Sound effects first</string>
+    <string name="settings_section_comfort">Comfort</string>
+    <string name="haptics">Haptics</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_larger_text">Larger text</string>
+    <string name="settings_new_badge">NEW</string>
+    <string name="settings_on_in_system">On in system settings</string>
+    <string name="settings_section_help_more">Help and more</string>
     <string name="section_help">Help &amp; about</string>
     <string name="language">Language</string>
     <string name="rate_app">Rate Arrow Bloom</string>
@@ -106,7 +114,7 @@
     <string name="out_of_hearts">Out of hearts</string>
     <string name="out_of_hearts_text">Keep going from right here with +2 fresh hearts, or restart from the beginning.</string>
     <string name="try_again">Try again</string>
-    <string name="a11y_hearts">%1$d of 3 hearts left</string>
+    <string name="a11y_hearts">%1$d of %2$d hearts left</string>
     <string name="daily_same_for_everyone_short">Same board for everyone</string>
     <plurals name="hints_used">
         <item quantity="one">%1$d hint used</item>
@@ -199,8 +207,8 @@
     <string name="notif_card_title">Never miss your Daily Bloom</string>
     <string name="notif_card_body">Get a calm daily nudge at your usual play hour — zero spam.</string>
     <string name="notif_card_allow">Turn On Reminders</string>
-    <string name="section_reminders">Reminders &amp; Updates</string>
-    <string name="daily_reminders">Daily Bloom reminders</string>
+    <string name="section_reminders">Reminders</string>
+    <string name="daily_reminders">Daily Bloom reminder</string>
     <string name="notif_blocked_hint">Blocked in Android system settings — tap to open notification settings</string>
     <string name="update_banner_ready">Update ready to install — tap to restart</string>
     <string name="update_banner_avail">New Arrow Bloom update available</string>

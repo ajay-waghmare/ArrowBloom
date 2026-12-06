@@ -3,6 +3,8 @@ package com.aweagle.arrowbloom.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import com.aweagle.arrowbloom.ui.design.BloomShapes
+import com.aweagle.arrowbloom.ui.design.BloomTypography
 
 private val LightColors = lightColorScheme(
     primary = Palettes.LAGOON.accent,
@@ -25,5 +27,10 @@ private val LightColors = lightColorScheme(
  */
 @Composable
 fun ArrowBloomTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = LightColors, content = content)
+    MaterialTheme(
+        colorScheme = LightColors,
+        typography = BloomTypography,
+        shapes = BloomShapes,
+        content = content,
+    )
 }

@@ -275,6 +275,22 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean(KEY_HAPTICS, true)
         set(value) = sp.edit { putBoolean(KEY_HAPTICS, value) }
 
+    var reduceMotion: Boolean
+        get() = sp.getBoolean(KEY_REDUCE_MOTION, false)
+        set(value) = sp.edit { putBoolean(KEY_REDUCE_MOTION, value) }
+
+    var largerText: Boolean
+        get() = sp.getBoolean(KEY_LARGER_TEXT, false)
+        set(value) = sp.edit { putBoolean(KEY_LARGER_TEXT, value) }
+
+    var voiceOn: Boolean
+        get() = sp.getBoolean(KEY_VOICE_ON, true)
+        set(value) = sp.edit { putBoolean(KEY_VOICE_ON, value) }
+
+    var settingsNewSeen: Boolean
+        get() = sp.getBoolean(KEY_SETTINGS_NEW_SEEN, false)
+        set(value) = sp.edit { putBoolean(KEY_SETTINGS_NEW_SEEN, value) }
+
     /** Faint cell grid behind the arrows (the # button on the game screen). */
     var gridOn: Boolean
         get() = sp.getBoolean(KEY_GRID, false)
@@ -345,5 +361,9 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_REMINDER_SIG = "reminder_sig"
         private const val KEY_TOTAL_REVIVES = "total_revives"
         private const val KEY_TOTAL_REWARDED = "total_rewarded"
+        private const val KEY_REDUCE_MOTION = "reduce_motion"
+        private const val KEY_LARGER_TEXT = "larger_text"
+        private const val KEY_VOICE_ON = "voice_on"
+        private const val KEY_SETTINGS_NEW_SEEN = "settings_new_seen"
     }
 }

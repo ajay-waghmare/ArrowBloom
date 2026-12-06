@@ -29,6 +29,11 @@ val StarEmpty = Color(0xFFDDE2EC)
 val PetalPink = Color(0xFFFF8FB1)
 val PetalGold = Color(0xFFFFC94D)
 
+// Direction A fixed word-art palette (consistent across every garden)
+val WordArtRim = Color(0xFFB8400E)
+val PraiseOrangeTop = Color(0xFFFFC98A)
+val PraiseOrangeBottom = Color(0xFFF25A2C)
+
 /**
  * One garden's look. [accent] is strong enough for white text on it (4.5:1 or better) and
  * drives the hint glow, the buttons and the garden name; the arrows stay [ink] everywhere,

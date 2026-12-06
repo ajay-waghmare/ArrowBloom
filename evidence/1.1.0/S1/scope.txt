@@ -1,0 +1,49 @@
+app/src/debug/AndroidManifest.xml                  |   9 +
+ .../arrowbloom/debug/ComponentGalleryActivity.kt   | 260 +++++++++
+ app/src/main/assets/licenses/OFL-Nunito.txt        |  93 ++++
+ .../java/com/aweagle/arrowbloom/MainActivity.kt    |  57 +-
+ .../com/aweagle/arrowbloom/analytics/Analytics.kt  |   1 +
+ .../main/java/com/aweagle/arrowbloom/data/Prefs.kt |  20 +
+ .../com/aweagle/arrowbloom/ui/GameViewModel.kt     |  62 ++-
+ .../main/java/com/aweagle/arrowbloom/ui/Press.kt   |   6 +-
+ .../aweagle/arrowbloom/ui/components/Widgets.kt    | 113 ++--
+ .../aweagle/arrowbloom/ui/design/Celebration.kt    | 315 +++++++++++
+ .../java/com/aweagle/arrowbloom/ui/design/Chips.kt | 142 +++++
+ .../com/aweagle/arrowbloom/ui/design/Comfort.kt    |  43 ++
+ .../com/aweagle/arrowbloom/ui/design/Controls.kt   | 436 ++++++++++++++++
+ .../aweagle/arrowbloom/ui/design/GardenTheme.kt    |  78 +++
+ .../com/aweagle/arrowbloom/ui/design/Glyphs.kt     | 531 +++++++++++++++++++
+ .../java/com/aweagle/arrowbloom/ui/design/Pills.kt | 581 +++++++++++++++++++++
+ .../com/aweagle/arrowbloom/ui/design/Progress.kt   | 192 +++++++
+ .../java/com/aweagle/arrowbloom/ui/design/Type.kt  |  92 ++++
+ .../aweagle/arrowbloom/ui/screens/GameScreen.kt    |   2 +-
+ .../arrowbloom/ui/screens/SettingsScreen.kt        | 392 ++++++++++----
+ .../java/com/aweagle/arrowbloom/ui/theme/Color.kt  |   5 +
+ .../java/com/aweagle/arrowbloom/ui/theme/Theme.kt  |   9 +-
+ app/src/main/res/font/nunito_black.ttf             | Bin 0 -> 125376 bytes
+ app/src/main/res/values-de/strings.xml             |  18 +-
+ app/src/main/res/values-es/strings.xml             |  18 +-
+ app/src/main/res/values-ja/strings.xml             |  16 +-
+ app/src/main/res/values-ko/strings.xml             |  16 +-
+ app/src/main/res/values-pt-rBR/strings.xml         |  18 +-
+ app/src/main/res/values-tr/strings.xml             |  18 +-
+ app/src/main/res/values/strings.xml                |  18 +-
+ .../java/com/aweagle/arrowbloom/data/PrefsTest.kt  |  30 ++
+ .../aweagle/arrowbloom/ui/design/ComfortTest.kt    |  16 +
+ .../arrowbloom/ui/design/GardenThemeTest.kt        |  49 ++
+ .../arrowbloom/ui/design/WordArtSizeTest.kt        |  26 +
+ evidence/1.1.0/S1/a13-scan.txt                     |   1 +
+ evidence/1.1.0/S1/apk-font.txt                     |   8 +
+ evidence/1.1.0/S1/check-strings.txt                |   2 +
+ evidence/1.1.0/S1/compare-settings.png             | Bin 0 -> 454151 bytes
+ evidence/1.1.0/S1/components-lagoon.png            | Bin 0 -> 463327 bytes
+ evidence/1.1.0/S1/components-meadow.png            | Bin 0 -> 503387 bytes
+ evidence/1.1.0/S1/crashlog.txt                     |   0
+ evidence/1.1.0/S1/gfxinfo.txt                      |  77 +++
+ evidence/1.1.0/S1/lint-and-tests.txt               |  12 +
+ evidence/1.1.0/S1/scope.txt                        |  47 ++
+ evidence/1.1.0/S1/settings-font200.png             | Bin 0 -> 250738 bytes
+ evidence/1.1.0/S1/settings-larger-text.png         | Bin 0 -> 219453 bytes
+ .../1.1.0/S1/settings-reduce-motion-system.png     | Bin 0 -> 209891 bytes
+ evidence/1.1.0/S1/settings.png                     | Bin 0 -> 207795 bytes
+ 48 files changed, 3612 insertions(+), 217 deletions(-)

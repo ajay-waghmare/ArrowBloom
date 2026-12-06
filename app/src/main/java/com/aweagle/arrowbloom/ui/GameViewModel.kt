@@ -166,7 +166,12 @@ data class GameUiState(
     // settings
     val soundOn: Boolean = true,
     val musicOn: Boolean = true,
+    val voiceOn: Boolean = true,
     val hapticsOn: Boolean = true,
+    val reduceMotion: Boolean = false,
+    val systemReduceMotion: Boolean = false,
+    val largerText: Boolean = false,
+    val settingsNewSeen: Boolean = false,
     val notificationsOn: Boolean = true,
     val systemNotificationsAllowed: Boolean = true,
     // one-shot
@@ -241,7 +246,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             refreshHome(it).copy(
                 soundOn = prefs.soundOn,
                 musicOn = prefs.musicOn,
+                voiceOn = prefs.voiceOn,
                 hapticsOn = prefs.hapticsOn,
+                reduceMotion = prefs.reduceMotion,
+                largerText = prefs.largerText,
+                settingsNewSeen = prefs.settingsNewSeen,
                 showGrid = prefs.gridOn,
                 notificationsOn = prefs.notificationsOn,
                 adsRemoved = prefs.adsRemoved,
@@ -338,14 +347,23 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openSettings() {
+        val alreadySeen = prefs.settingsNewSeen
+        prefs.settingsNewSeen = true
         settingsFrom = _uiState.value.screen.takeIf { it != Screen.SETTINGS } ?: Screen.HOME
-        _uiState.update { it.copy(screen = Screen.SETTINGS, systemNotificationsAllowed = WinBackScheduler.hasSystemPermission(getApplication())) }
+        _uiState.update {
+            it.copy(
+                screen = Screen.SETTINGS,
+                settingsNewSeen = alreadySeen,
+                systemNotificationsAllowed = WinBackScheduler.hasSystemPermission(getApplication()),
+            )
+        }
     }
 
     fun closeSettings() {
         val back = if (settingsFrom == Screen.GAME && engine != null) Screen.GAME else settingsFrom.takeIf { it != Screen.SETTINGS } ?: Screen.HOME
         _uiState.update {
-            if (back == Screen.GAME) gameState(it).copy(screen = back) else refreshHome(it.copy(screen = back))
+            val synced = it.copy(settingsNewSeen = prefs.settingsNewSeen)
+            if (back == Screen.GAME) gameState(synced).copy(screen = back) else refreshHome(synced.copy(screen = back))
         }
     }
 
@@ -1023,6 +1041,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleNotifications() {
         prefs.notificationsOn = !prefs.notificationsOn
         feedback.tap()
+        logSettingChange("reminders", prefs.notificationsOn)
         WinBackScheduler.reschedule(getApplication(), prefs, analytics)
         _uiState.update {
             refreshHome(it).copy(
@@ -1078,6 +1097,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         prefs.soundOn = !prefs.soundOn
         music.setSoundOn(prefs.soundOn)
         if (inForeground) music.setPlaying(true)
+        logSettingChange("sound", prefs.soundOn)
         _uiState.update { it.copy(soundOn = prefs.soundOn) }
     }
 
@@ -1085,13 +1105,51 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         prefs.musicOn = !prefs.musicOn
         music.setMusicOn(prefs.musicOn)
         if (inForeground) music.setPlaying(true)
+        logSettingChange("music", prefs.musicOn)
         _uiState.update { it.copy(musicOn = prefs.musicOn) }
+    }
+
+    fun toggleVoice() {
+        prefs.voiceOn = !prefs.voiceOn
+        if (prefs.voiceOn) feedback.tap()
+        logSettingChange("voice", prefs.voiceOn)
+        _uiState.update { it.copy(voiceOn = prefs.voiceOn) }
     }
 
     fun toggleHaptics() {
         prefs.hapticsOn = !prefs.hapticsOn
         if (prefs.hapticsOn) feedback.tap()
+        logSettingChange("haptics", prefs.hapticsOn)
         _uiState.update { it.copy(hapticsOn = prefs.hapticsOn) }
+    }
+
+    fun toggleReduceMotion() {
+        prefs.reduceMotion = !prefs.reduceMotion
+        feedback.tap()
+        logSettingChange("reduce_motion", prefs.reduceMotion)
+        _uiState.update { it.copy(reduceMotion = prefs.reduceMotion) }
+    }
+
+    fun toggleLargerText() {
+        prefs.largerText = !prefs.largerText
+        feedback.tap()
+        logSettingChange("larger_text", prefs.largerText)
+        _uiState.update { it.copy(largerText = prefs.largerText) }
+    }
+
+    fun onSystemMotionChanged(off: Boolean) {
+        _uiState.update { if (it.systemReduceMotion == off) it else it.copy(systemReduceMotion = off) }
+    }
+
+    private fun logSettingChange(setting: String, enabled: Boolean) {
+        analytics.event(
+            Analytics.SETTINGS_CHANGE,
+            mapOf(
+                "setting" to setting,
+                "value" to if (enabled) 1 else 0,
+                "session" to prefs.sessionCount,
+            ),
+        )
     }
 
     fun consumeToast() = _uiState.update { it.copy(toast = null) }

@@ -56,6 +56,7 @@ interface Analytics {
         const val UPDATE_AVAILABLE = "update_available"
         const val UPDATE_TAP = "update_tap"
         const val PURCHASE_RESULT = "purchase_result"
+        const val SETTINGS_CHANGE = "settings_change"
 
         fun create(context: Context): Analytics =
             if (BuildConfig.ANALYTICS_ENABLED && hasFirebase(context)) FirebaseAnalyticsHost(context) else NoOpAnalytics

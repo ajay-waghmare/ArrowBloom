@@ -1,0 +1,8 @@
+Release APK font & license verification (R8 isMinifyEnabled=true, isShrinkResources=true):
+assets/licenses/OFL-Nunito.txt (4385 bytes, compressed 1941 bytes)
+res/vj.ttf (125376 bytes, compressed 57472 bytes)
+
+R8 resources.txt reachability:
+Marking font:nunito_black:2131230720 reachable: referenced from in_memory_r8_base_classes0.dex
+@com.aweagle.arrowbloom:font/nunito_black : reachable=true
+font:nunito_black:2131230720

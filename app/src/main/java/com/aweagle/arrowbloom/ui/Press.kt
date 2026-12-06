@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
@@ -46,9 +47,10 @@ val LocalReduceMotion: ProvidableCompositionLocal<Boolean> = compositionLocalOf 
 fun rememberPressScale(interaction: MutableInteractionSource, pressedScale: Float = PRESSED_SCALE): State<Float> {
     val pressed by interaction.collectIsPressedAsState()
     val haptic = LocalPressHaptic.current
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(pressed) { if (pressed) haptic() }
     return animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
+        targetValue = if (pressed && !reduceMotion) pressedScale else 1f,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessHigh),
         label = "press",
     )
@@ -67,6 +69,7 @@ fun Button(
     enabled: Boolean = true,
     shape: Shape = ButtonDefaults.shape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
+    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -78,6 +81,7 @@ fun Button(
         enabled = enabled,
         shape = shape,
         colors = colors,
+        elevation = elevation,
         contentPadding = contentPadding,
         interactionSource = interaction,
         content = content,
