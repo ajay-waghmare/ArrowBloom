@@ -1,6 +1,6 @@
 # S0 · AB-BUG-04 Journal (`1.0.1` Store Media — `release/2026-10-20-line-arrows`)
 
-**Date:** 2026-12-06 (Updated after `S0-review-1` fixes)  
+**Date:** 2026-12-06 (Updated after `S0-review-2` Item 10 phone fix)  
 **Branch:** `release/2026-10-20-line-arrows` (`tools/`, `store/`, and `evidence/` only — zero changes under `app/`, Gradle files, or `AndroidManifest.xml` per `Incident #AB-001`)  
 **Evidence Folder:** `evidence/1.0.1/S0/`
 
@@ -14,6 +14,16 @@
 5. **Updated `en-US` Store Description & Synced `shortDescription` (Item 5):** Updated `store/listing_v1.json` (`en-US` only) `fullDescription` garden line to `"🌿 2,000 levels through a journey of gardens: Meadow, Orchard, Lagoon, Dusk, Aurora and more, then Infinite Bloom"` and synced `shortDescription` (`"Tap arrows to clear the path. A calm logic puzzle with no timer. Plays offline."`) with live Play Console (`79/80` chars, no `"free"`). Ran `tools/play-listings-set-multi.js` `--dry-run` for `en-US` and archived output in [listing-dry-run.txt](listing-dry-run.txt).
 6. **Strict Flag Validation in Uploader (Item 6):** Updated `tools/play-images-upload.js` to reject any unknown flag (`exit 2`, e.g., `--onIy=...`, `--dryrun`, `--root` without `=`, extra positional args), and moved key reading inside `token()` so invalid flags or image sets fail closed without touching key files or network.
 7. **Aligned `store/video/README.md` (Item 7):** Fixed outcome overlay wording (`"Bloom cleared!"`, `bloom_cleared`), set YouTube visibility to **Public**, and aligned panel copy (`"2,000 levels across 100 gardens, then Infinite Bloom."`).
+
+* **Dry-Run & Rejection Test Results (`upload-dry-run.txt` updated post Item 10):**
+* **Review 2 Item 10 (`1.0.1` Phone `01-board` & `06-home` Re-Capture):**
+  * Re-captured on `1.0.1` debug build (`release/2026-10-20-line-arrows`) at native phone `1080x2400 @ 420 dpi` (`0` logcat crash lines):
+    * `store/screenshots/src/01-board.png`: `Lagoon · Level 41 (1/20)` (`13` arrows left, `Combo ×3`, `Hard`) — busy mid-solve board matching the Cobalt Blue `#3049D8` card theme.
+    * `store/screenshots/src/06-home.png`: `1.0.1` `5`-tab Home (`ARROW BLOOM`, `Lagoon Level 41`, `Lucky Bloom Chest`, `Daily Bloom #48 5★`), cleanly framed with zero text peeking under the bottom navigation bar.
+  * Rebuilt phone screenshots via `tools/store-screenshots.js`:
+    * Updated: `01-board.png` (`D8AF4806847BA8F6`, `168 KB`), `06-home.png` (`99A23867E98BF10C`, `220 KB`).
+    * Verified **byte-identical** (`02–05`): `02-hint.png` (`B3BB8F53F8A8983C`), `03-shapes.png` (`5DC2AF9F1896519E`), `04-hearts.png` (`670D960AF13D215A`), `05-daily.png` (`D371F4D156C8BC80`).
+  * Updated [contact-phone.png](contact-phone.png) and re-ran combined `--dry-run --only=phoneScreenshots,sevenInchScreenshots,tenInchScreenshots` -> `6/6 + 4/4 + 4/4` `HTTP 200`, `read-back ✓`, `edit discarded (HTTP 204)` ([upload-dry-run.txt](upload-dry-run.txt)).
 
 ## 2. Dry-Run & Rejection Test Results
 * **Combined Image Dry-Run (`upload-dry-run.txt`, `--dry-run --only=phoneScreenshots,sevenInchScreenshots,tenInchScreenshots`):**
