@@ -1,12 +1,26 @@
+✓ phoneScreenshots     01-board.png             1080x1920 (ratio 1.78) 182 KB
+✓ phoneScreenshots     02-hint.png              1080x1920 (ratio 1.78) 191 KB
+✓ phoneScreenshots     03-shapes.png            1080x1920 (ratio 1.78) 181 KB
+✓ phoneScreenshots     04-hearts.png            1080x1920 (ratio 1.78) 162 KB
+✓ phoneScreenshots     05-daily.png             1080x1920 (ratio 1.78) 183 KB
+✓ phoneScreenshots     06-home.png              1080x1920 (ratio 1.78) 210 KB
 ✓ sevenInchScreenshots 01-board.png             1080x1920 (ratio 1.78) 139 KB
 ✓ sevenInchScreenshots 02-shapes.png            1080x1920 (ratio 1.78) 158 KB
 ✓ sevenInchScreenshots 03-daily.png             1080x1920 (ratio 1.78) 165 KB
-✓ sevenInchScreenshots 04-home.png              1080x1920 (ratio 1.78) 208 KB
+✓ sevenInchScreenshots 04-home.png              1080x1920 (ratio 1.78) 203 KB
 ✓ tenInchScreenshots   01-board.png             1440x2560 (ratio 1.78) 163 KB
 ✓ tenInchScreenshots   02-shapes.png            1440x2560 (ratio 1.78) 182 KB
 ✓ tenInchScreenshots   03-daily.png             1440x2560 (ratio 1.78) 197 KB
-✓ tenInchScreenshots   04-home.png              1440x2560 (ratio 1.78) 246 KB
-edit 17361414560668444718 opened (DRY RUN — will be discarded)
+✓ tenInchScreenshots   04-home.png              1440x2560 (ratio 1.78) 247 KB
+edit 00671630204509015117 opened (DRY RUN — will be discarded)
+phoneScreenshots: deleteall → HTTP 200
+  upload 01-board.png             → HTTP 200
+  upload 02-hint.png              → HTTP 200
+  upload 03-shapes.png            → HTTP 200
+  upload 04-hearts.png            → HTTP 200
+  upload 05-daily.png             → HTTP 200
+  upload 06-home.png              → HTTP 200
+  read-back 6/6 ✓
 sevenInchScreenshots: deleteall → HTTP 200
   upload 01-board.png             → HTTP 200
   upload 02-shapes.png            → HTTP 200

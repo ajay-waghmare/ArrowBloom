@@ -12,7 +12,17 @@
  * Node 16 compatible: built-in https + crypto only. */
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),https=require('https');
 const rawArgs=process.argv.slice(2);
-const pos=rawArgs.filter(a=>!a.startsWith('--')),flags=rawArgs.filter(a=>a.startsWith('--'));
+const pos=[],flags=[];
+for(const a of rawArgs){
+ if(a.startsWith('--'))flags.push(a);
+ else pos.push(a);
+}
+for(const f of flags){
+ if(f!=='--dry-run'&&f!=='--list'&&!f.startsWith('--only=')&&!f.startsWith('--root=')){
+  console.error('unknown flag: '+f);process.exit(2);
+ }
+}
+if(pos.length>3){console.error('unexpected argument: '+pos.slice(3).join(' '));process.exit(2);}
 const [KEY,PKG,LANG='en-US']=pos;
 const DRY=flags.includes('--dry-run'),LIST=flags.includes('--list');
 const onlyFlag=flags.find(f=>f.startsWith('--only='));
@@ -38,10 +48,9 @@ if(onlyFlag){
 const PLAN=LIST?(onlySet?ALL_PLAN.filter(p=>onlySet.has(p.type)):ALL_PLAN)
  :onlySet?ALL_PLAN.filter(p=>onlySet.has(p.type))
  :ALL_PLAN.filter(p=>!p.type.includes('Inch')||p.files.length>0);
-const sa=JSON.parse(fs.readFileSync(KEY,'utf8'));
 const b64=s=>Buffer.from(s).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const req=(o,b)=>new Promise((res,rej)=>{const r=https.request(o,x=>{let d=[];x.on('data',c=>d.push(c));x.on('end',()=>res({status:x.statusCode,body:Buffer.concat(d).toString('utf8')}))});r.on('error',rej);if(b)r.write(b);r.end()});
-async function token(){const now=Math.floor(Date.now()/1000);
+async function token(){const sa=JSON.parse(fs.readFileSync(KEY,'utf8'));const now=Math.floor(Date.now()/1000);
  const si=`${b64(JSON.stringify({alg:'RS256',typ:'JWT'}))}.${b64(JSON.stringify({iss:sa.client_email,scope:'https://www.googleapis.com/auth/androidpublisher',aud:sa.token_uri,iat:now,exp:now+3600}))}`;
  const sg=crypto.createSign('RSA-SHA256');sg.update(si);
  const form=`grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${si}.${b64(sg.sign(sa.private_key))}`;

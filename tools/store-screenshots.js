@@ -35,7 +35,7 @@ const CONFIG = tablet === null ? {
     ['03-shapes', 'Boards that bloom into shapes', 'Hearts, flowers, diamonds and circles', '#237A4B', '#E6F4E9'],
     ['04-hearts', 'Three hearts per board', 'A blocked arrow bumps back. No timer, ever', '#E5484D', '#E6F4E9'],
     ['05-daily', 'One Daily Bloom for everyone', 'Keep your streak, share a spoiler-free result', '#C23468', '#FCE6EF'],
-    ['06-home', 'Five gardens, then Infinite Bloom', 'Calm, offline, and always solvable', '#3049D8', '#E9EDF8'],
+    ['06-home', '2,000 levels, then Infinite Bloom', 'Calm, offline, and always solvable', '#3049D8', '#E9EDF8'],
   ],
 } : tablet === '7' ? {
   dir: path.resolve(__dirname, '../store/screenshots-7in').replace(/\\/g, '/'),
@@ -45,7 +45,7 @@ const CONFIG = tablet === null ? {
     ['01-board', 'Tap. Slide. Bloom.', 'Every arrow leaves along its own line', '#3049D8', '#E9EDF8'],
     ['02-shapes', 'Boards that bloom into shapes', 'Hearts, flowers, diamonds and circles', '#237A4B', '#E6F4E9'],
     ['03-daily', 'One Daily Bloom for everyone', 'Keep your streak, share a spoiler-free result', '#C23468', '#FCE6EF'],
-    ['04-home', 'Five gardens, then Infinite Bloom', 'Calm, offline, and always solvable', '#3049D8', '#E9EDF8'],
+    ['04-home', '2,000 levels, then Infinite Bloom', 'Calm, offline, and always solvable', '#3049D8', '#E9EDF8'],
   ],
 } : {
   dir: path.resolve(__dirname, '../store/screenshots-10in').replace(/\\/g, '/'),
@@ -55,7 +55,7 @@ const CONFIG = tablet === null ? {
     ['01-board', 'Tap. Slide. Bloom.', 'Every arrow leaves along its own line', '#3049D8', '#E9EDF8'],
     ['02-shapes', 'Boards that bloom into shapes', 'Hearts, flowers, diamonds and circles', '#237A4B', '#E6F4E9'],
     ['03-daily', 'One Daily Bloom for everyone', 'Keep your streak, share a spoiler-free result', '#C23468', '#FCE6EF'],
-    ['04-home', 'Five gardens, then Infinite Bloom', 'Calm, offline, and always solvable', '#3049D8', '#E9EDF8'],
+    ['04-home', '2,000 levels, then Infinite Bloom', 'Calm, offline, and always solvable', '#3049D8', '#E9EDF8'],
   ],
 };
 
@@ -74,7 +74,7 @@ for (const [name, title, sub, accent, tint] of CONFIG.shots) {
 html,body{margin:0;width:${CONFIG.w}px;height:${CONFIG.h}px;overflow:hidden;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:#FFFFFF}
 .bg{position:absolute;inset:0;background:linear-gradient(180deg,${tint} 0%,#FFFFFF 62%)}
 .cap{position:absolute;left:0;right:0;top:${CONFIG.top}px;text-align:center;padding:0 ${CONFIG.pad}px}
-.t{color:#1D2A4D;font-size:${CONFIG.titlePx}px;font-weight:900;line-height:1.1;letter-spacing:.3px}
+.t{color:#1D2A4D;font-size:${CONFIG.titlePx}px;font-weight:900;line-height:1.1;letter-spacing:.3px;text-wrap:balance}
 .s{color:${accent};font-size:${CONFIG.subPx}px;font-weight:600;margin-top:${CONFIG.subGap}px}
 .ph{position:absolute;left:50%;top:${CONFIG.devTop}px;transform:translateX(-50%);width:${CONFIG.devW}px;height:${CONFIG.devH}px;border-radius:${CONFIG.radius}px;overflow:hidden;border:${CONFIG.border}px solid #FFFFFF;box-shadow:0 26px 70px rgba(29,42,77,.22),0 0 0 2px #DCE1EA}
 .ph img{width:${CONFIG.devW}px;height:${CONFIG.devH}px;object-fit:contain;display:block}

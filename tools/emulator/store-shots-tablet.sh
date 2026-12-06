@@ -88,21 +88,24 @@ capture_size() {
   autotap 3
   cap_to "$out_src" "01-board"
 
-  # 4) Return Home while Lagoon is active; claim Lucky Chest (collapses card) & capture 04-home before Daily expands
-  tapon "Home" 2.5 || true
-  tapon "Claim" 2.0 || true
-  sleep 2.2
-  timeout 10 "$ADB" shell input tap $tab_home
-  sleep 1.5
-  cap_to "$out_src" "04-home"
-
-  # 5) Clear today's Daily Bloom cleanly so Calendar (03-daily) shows live 5-star completion
+  # 4) Clear today's Daily Bloom cleanly so Calendar (03-daily) shows live 5-star completion
   tapon "Play today" 4 || true
   autotap 45
   tapon "Home" 2.5 || true
   timeout 10 "$ADB" shell input tap $tab_cal
   sleep 2.5
   cap_to "$out_src" "03-daily"
+
+  # 5) Return Home while Lagoon is active and claim Lucky Chest; on 7in scroll gently so stat tiles and wordmark sit unclipped
+  timeout 10 "$ADB" shell input tap $tab_home
+  sleep 1.2
+  tapon "Claim" 2.0 || true
+  sleep 2.2
+  if [ "$label" = "7in" ]; then
+    timeout 10 "$ADB" shell input swipe 600 1200 600 1075 900
+    sleep 1.0
+  fi
+  cap_to "$out_src" "04-home"
 
   crashcheck "${label}"
   node "$REPO/tools/store-screenshots.js" --tablet "$tablet_flag"
