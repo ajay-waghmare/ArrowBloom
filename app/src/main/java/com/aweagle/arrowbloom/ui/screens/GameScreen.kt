@@ -149,16 +149,29 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                 }
             }
 
-            // Coaching for the first board
-            AnimatedVisibility(visible = state.coachTextRes != null, enter = fadeIn(), exit = fadeOut()) {
-                Text(
-                    stringResource(state.coachTextRes ?: R.string.coach_tap_arrow),
-                    color = accent,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                )
+            // Coaching for Level 1 or the one-time blocked lesson (S4 §3.4; S5 moves into coach card)
+            AnimatedVisibility(visible = state.coach != null, enter = fadeIn(), exit = fadeOut()) {
+                val c = state.coach
+                if (c != null) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    ) {
+                        Text(
+                            stringResource(c.title),
+                            color = accent,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            stringResource(c.body),
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
 
             // Board or async puzzle prep
@@ -180,6 +193,7 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                         blockedEvent = state.blockedEvent,
                         hintArrowId = state.hintArrowId,
                         guidedArrowId = state.guidedArrowId,
+                        tapMarker = state.coachTapMarker,
                         showGrid = state.showGrid,
                         contentDescription = stringResource(R.string.a11y_board, state.board.rows, state.board.cols, state.remainingArrows),
                         onArrowTapped = vm::onArrowTapped,

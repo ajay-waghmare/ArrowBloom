@@ -41,6 +41,7 @@ import com.aweagle.arrowbloom.engine.CollisionDetector
 import com.aweagle.arrowbloom.engine.Difficulty
 import com.aweagle.arrowbloom.engine.GameEngine
 import com.aweagle.arrowbloom.engine.Gardens
+import com.aweagle.arrowbloom.engine.GridPos
 import com.aweagle.arrowbloom.engine.PuzzleGenerator
 import com.aweagle.arrowbloom.engine.PuzzleStats
 import com.aweagle.arrowbloom.engine.Scoring
@@ -55,6 +56,14 @@ import com.aweagle.arrowbloom.monetize.NoOpBillingHost
 import com.aweagle.arrowbloom.monetize.PlayBillingHost
 import com.aweagle.arrowbloom.monetize.StorePack
 import com.aweagle.arrowbloom.ui.components.bumpDurationMs
+import com.aweagle.arrowbloom.ui.home.CoachRules
+import com.aweagle.arrowbloom.ui.home.CoachUi
+import com.aweagle.arrowbloom.ui.home.HeroBoardController
+import com.aweagle.arrowbloom.ui.home.HeroTapOutcome
+import com.aweagle.arrowbloom.ui.home.HeroUi
+import com.aweagle.arrowbloom.ui.home.HomeReveal
+import com.aweagle.arrowbloom.ui.home.V11PrefsMigration
+import com.aweagle.arrowbloom.ui.home.cropBoardForPreview
 import com.aweagle.arrowbloom.ui.theme.GardenPalette
 import com.aweagle.arrowbloom.ui.theme.Palettes
 import com.aweagle.arrowbloom.update.InAppUpdateHost
@@ -93,6 +102,7 @@ data class Outcome(
     val shareText: String? = null,
     val praiseText: String = "",
     val praiseVoiceAtMs: Long = 0L,
+    val firstClearEver: Boolean = false,
 )
 
 data class GameUiState(
@@ -131,8 +141,15 @@ data class GameUiState(
     val outcome: Outcome? = null,
     val praise: PraiseUi? = null,
     val failPraise: String? = null,
-    @StringRes val coachTextRes: Int? = null,
+    val coach: CoachUi? = null,
+    val coachTapMarker: GridPos? = null,
+    val tutorial: Boolean = false,
     val guidedArrowId: Int? = null,
+    val reveal: HomeReveal = HomeReveal.of(0, 0),
+    val tabsRevealedSeen: Boolean = false,
+    val cardsRevealedSeen: Boolean = false,
+    val hero: HeroUi = HeroUi(),
+    val nextBoardPreview: Board? = null,
     // economy & hub
     val coins: Int = 100,
     val unlockedStyles: Set<String> = setOf("INK"),
@@ -228,7 +245,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var activityRef: Activity? = null
     private var dailyArrowsCache: Pair<Long, Int>? = null
     private var prefetchedLevel: Triple<Int, Board, Difficulty>? = null
+    private var previewBoardCache: Pair<Int, Board>? = null
     private val praiseDirector = PraiseDirector()
+    private val heroController = HeroBoardController(praiseDirector)
+    private var appOpenElapsedMs: Long = SystemClock.elapsedRealtime()
+    private var heroTapLogged = false
+    private var heroCaptionJob: Job? = null
+    private var heroPraiseJob: Job? = null
+    private var heroResetJob: Job? = null
+    private var coachHideJob: Job? = null
+    private var coachSeq = 0
     private var praiseSeq = 0L
     private var praiseDueJob: Job? = null
     private var praiseClearJob: Job? = null
@@ -241,6 +267,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     init {
+        V11PrefsMigration.applyTo(prefs)
         val today = LocalDate.now().toEpochDay()
         isUpgradeInstall = prefs.sessionCount > 0 ||
             prefs.levelsCleared > 0 ||
@@ -285,6 +312,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ----- activity & lifecycle -----------------------------------------------------------
+
+    fun markAppCreated() {
+        appOpenElapsedMs = SystemClock.elapsedRealtime()
+    }
 
     fun attachActivity(activity: Activity) {
         activityRef = activity
@@ -491,7 +522,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
         saveRun()
         val guided = if (runMode == RunMode.LEVEL && !prefs.coached && lvl == 1) engine?.getHintArrowId() else null
-        val coach = if (runMode == RunMode.LEVEL && !prefs.coached && lvl == 1) R.string.coach_tap_arrow else null
+        val coachTapMarker = guided?.let { id ->
+            engine?.board?.getArrowById(id)?.body?.let { body -> body[body.size / 2] }
+        }
+        coachSeq++
+        val coach = CoachRules.initialCoach(runMode, lvl, prefs.coached, coachSeq)
         _uiState.update {
             gameState(it).copy(
                 screen = Screen.GAME,
@@ -504,7 +539,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 praise = null,
                 failPraise = null,
                 showHintOfferDialog = false,
-                coachTextRes = coach,
+                coach = coach,
+                coachTapMarker = coachTapMarker,
+                tutorial = coach != null,
                 guidedArrowId = guided,
             )
         }
@@ -515,7 +552,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Default) {
             val b = PuzzleGenerator.generateLevel(nextLvl)
             val d = PuzzleStats.difficultyOf(b)
+            val cropped = cropBoardForPreview(b)
             prefetchedLevel = Triple(nextLvl, b, d)
+            previewBoardCache = nextLvl to cropped
+            _uiState.update { s ->
+                if (s.currentLevel == nextLvl && s.nextBoardPreview == null && !s.hasSavedRun) {
+                    s.copy(nextBoardPreview = cropped)
+                } else {
+                    s
+                }
+            }
         }
     }
 
@@ -593,16 +639,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         bumpQuestProgress(QuestType.REACH_COMBO, result.combo, add = false)
 
         val guided = if (_uiState.value.guidedArrowId != null && e.remainingArrowsCount > 0) e.getHintArrowId() else null
-        val coach = when {
-            _uiState.value.coachTextRes == null -> null
-            e.remainingArrowsCount > 0 -> R.string.coach_keep_going
-            else -> null
-        }
+        val nextCoach = CoachRules.onEscape()
+        if (nextCoach == null) coachHideJob?.cancel()
         _uiState.update {
             gameState(it).copy(
                 escapeEvent = EscapeEvent(seq, result.arrow, result.combo),
                 hintArrowId = if (it.hintArrowId == result.arrow.id) null else it.hintArrowId,
-                coachTextRes = coach,
+                coach = nextCoach,
+                coachTapMarker = null,
                 guidedArrowId = guided,
             )
         }
@@ -655,11 +699,26 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         music.setIntensity(0f)
         feedback.blocked()
         analytics.event(Analytics.BLOCKED_TAP, mapOf("level" to e.levelNumber))
+        var updatedCoach = _uiState.value.coach
+        if (mode == RunMode.LEVEL && !prefs.blockedTaught) {
+            prefs.blockedTaught = true
+            coachSeq++
+            val lessonSeq = coachSeq
+            val blockedLesson = CoachRules.onBlocked(mode, blockedTaught = false, seq = lessonSeq)
+            if (blockedLesson != null) {
+                updatedCoach = blockedLesson
+                coachHideJob?.cancel()
+                coachHideJob = viewModelScope.launch {
+                    delay(CoachRules.BLOCKED_LESSON_HIDE_MS)
+                    _uiState.update { s -> if (s.coach?.seq == lessonSeq) s.copy(coach = null) else s }
+                }
+            }
+        }
         _uiState.update {
             gameState(it).copy(
                 blockedEvent = BlockedEvent(seq, result.arrow.id, result.blockerId, result.freeSteps),
                 praise = null,
-                coachTextRes = if (it.coachTextRes != null) R.string.coach_blocked else null,
+                coach = updatedCoach,
                 hintArrowId = null,
             )
         }
@@ -832,6 +891,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val outcome = baseOutcome.copy(
             praiseText = praiseTextFor(scheduled.line.voiceKey),
             praiseVoiceAtMs = scheduled.voiceAtMs,
+            firstClearEver = wasFirstClear,
         )
 
         analytics.event(Analytics.GAME_OVER, mapOf("won" to 1, "level" to level, "stars" to stars))
@@ -840,7 +900,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 outcome = outcome,
                 praise = null,
                 failPraise = null,
-                coachTextRes = null,
+                coach = null,
+                coachTapMarker = null,
+                tutorial = false,
                 guidedArrowId = null,
                 hintArrowId = null,
             )
@@ -1413,9 +1475,30 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             today = today,
         )
 
+        val reveal = HomeReveal.of(prefs.levelsCleared, prefs.highestCleared)
+        val preview = when {
+            reveal.dayZero -> null
+            saved && mode == RunMode.LEVEL && e != null -> cropBoardForPreview(e.board)
+            prefetchedLevel?.first == current -> {
+                val c = cropBoardForPreview(prefetchedLevel!!.second)
+                previewBoardCache = current to c
+                c
+            }
+            previewBoardCache?.first == current -> previewBoardCache!!.second
+            else -> {
+                prefetchNextLevel(current)
+                null
+            }
+        }
+
         return s.copy(
             currentLevel = current,
             highestCleared = prefs.highestCleared,
+            reveal = reveal,
+            tabsRevealedSeen = prefs.tabsRevealedSeen,
+            cardsRevealedSeen = prefs.cardsRevealedSeen,
+            hero = heroController.ui,
+            nextBoardPreview = preview,
             hasSavedRun = saved,
             savedRunMode = if (saved) mode else null,
             savedRunLevel = e?.levelNumber ?: current,
@@ -1502,6 +1585,114 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         boardSeq++
         difficulty = fullBoardDifficulty
         _uiState.update { gameState(it).copy(hintsRemaining = (HINTS_PER_BOARD - run.hintsUsed).coerceAtLeast(0)) }
+    }
+
+    fun onHeroPressed(arrowId: Int?) {
+        if (arrowId == null) return
+        if (!heroController.isInteractiveArrow(arrowId)) return
+        music.pressTick()
+        feedback.tick()
+    }
+
+    fun onHeroTap(arrowId: Int) {
+        val nowMs = SystemClock.elapsedRealtime()
+        val outcome = heroController.tap(
+            arrowId = arrowId,
+            heroPraised = prefs.heroPraised,
+            nowMs = nowMs,
+        )
+        when (outcome) {
+            is HeroTapOutcome.Escaped -> {
+                if (!heroTapLogged) {
+                    heroTapLogged = true
+                    analytics.event(
+                        Analytics.HERO_BOARD_TAP,
+                        mapOf(
+                            "ms_since_open" to (nowMs - appOpenElapsedMs).coerceAtLeast(0L),
+                            "result" to "escaped",
+                        ),
+                    )
+                }
+                music.escapeNote(outcome.combo, outcome.arrowHeadCol, outcome.boardCols)
+                music.petalPuff()
+                feedback.tick()
+                _uiState.update { it.copy(hero = outcome.ui) }
+                outcome.praiseLine?.let { line ->
+                    prefs.heroPraised = true
+                    decideVoiceBucketIfNeeded(atPraiseMoment = true)
+                    val played = voicePlayer.play(line.voiceKey, line.take)
+                    analytics.event(
+                        Analytics.PRAISE_SHOWN,
+                        mapOf(
+                            "kind" to line.kind.analyticsValue,
+                            "line" to line.voiceKey,
+                            "tier" to line.tier,
+                            "voice" to if (played) 1 else 0,
+                            "level" to 0,
+                        ),
+                    )
+                    val seqNow = outcome.ui.praise?.seq ?: 0L
+                    heroPraiseJob?.cancel()
+                    heroPraiseJob = viewModelScope.launch {
+                        delay(HeroBoardController.HERO_PRAISE_MS)
+                        val cleared = heroController.clearPraise(seqNow)
+                        _uiState.update { it.copy(hero = cleared) }
+                    }
+                }
+                if (outcome.isCompleted) {
+                    val reduceMotionNow = _uiState.value.reduceMotion || _uiState.value.systemReduceMotion
+                    val cascadeMs = if (reduceMotionNow) REDUCE_MOTION_COMPLETE_DELAY_MS else COMPLETE_DELAY_MS
+                    heroResetJob?.cancel()
+                    heroResetJob = viewModelScope.launch {
+                        delay(cascadeMs + HeroBoardController.RESET_AFTER_CASCADE_MS)
+                        val resetUi = heroController.resetAfterClear()
+                        _uiState.update { it.copy(hero = resetUi) }
+                    }
+                }
+            }
+
+            is HeroTapOutcome.Blocked -> {
+                if (!heroTapLogged) {
+                    heroTapLogged = true
+                    analytics.event(
+                        Analytics.HERO_BOARD_TAP,
+                        mapOf(
+                            "ms_since_open" to (nowMs - appOpenElapsedMs).coerceAtLeast(0L),
+                            "result" to "blocked",
+                        ),
+                    )
+                }
+                music.blockedThud()
+                feedback.double()
+                _uiState.update { it.copy(hero = outcome.ui) }
+                heroCaptionJob?.cancel()
+                heroCaptionJob = viewModelScope.launch {
+                    delay(HeroBoardController.BLOCKED_CAPTION_MS)
+                    val cleared = heroController.clearBlockedCaption()
+                    _uiState.update { it.copy(hero = cleared) }
+                }
+            }
+
+            HeroTapOutcome.Ignored -> Unit
+        }
+    }
+
+    fun markRevealStageSeen(stage: String) {
+        val level = maxOf(prefs.levelsCleared, prefs.highestCleared)
+        when (stage) {
+            "tabs" -> {
+                if (prefs.tabsRevealedSeen) return
+                prefs.tabsRevealedSeen = true
+                analytics.event(Analytics.HOME_REVEAL, mapOf("stage" to "tabs", "level" to level))
+                _uiState.update { it.copy(tabsRevealedSeen = true) }
+            }
+            "daily_chest" -> {
+                if (prefs.cardsRevealedSeen) return
+                prefs.cardsRevealedSeen = true
+                analytics.event(Analytics.HOME_REVEAL, mapOf("stage" to "daily_chest", "level" to level))
+                _uiState.update { it.copy(cardsRevealedSeen = true) }
+            }
+        }
     }
 
     fun onHeroBoardEscape(firstEver: Boolean, level: Int = 1) {

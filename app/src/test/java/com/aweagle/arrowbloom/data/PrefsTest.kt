@@ -33,4 +33,28 @@ class PrefsTest {
         assertTrue(p2.hasExplicitVoiceSetting)
         assertTrue(p2.settingsNewSeen)
     }
+
+    @Test
+    fun s4RevealAndHeroPrefs_defaultsAndRoundTrip() {
+        val sp = FakeSharedPreferences()
+        val p1 = Prefs(sp)
+        assertFalse(p1.heroPraised)
+        assertFalse(p1.blockedTaught)
+        assertFalse(p1.tabsRevealedSeen)
+        assertFalse(p1.cardsRevealedSeen)
+        assertFalse(p1.uiV11Migrated)
+
+        p1.heroPraised = true
+        p1.blockedTaught = true
+        p1.tabsRevealedSeen = true
+        p1.cardsRevealedSeen = true
+        p1.uiV11Migrated = true
+
+        val p2 = Prefs(sp)
+        assertTrue(p2.heroPraised)
+        assertTrue(p2.blockedTaught)
+        assertTrue(p2.tabsRevealedSeen)
+        assertTrue(p2.cardsRevealedSeen)
+        assertTrue(p2.uiV11Migrated)
+    }
 }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Arrow Bloom</string>
-    <string name="brand_arrow" translatable="false">ARROW</string>
-    <string name="brand_bloom" translatable="false">BLOOM</string>
+    <string name="brand_arrow" translatable="false">Arrow</string>
+    <string name="brand_bloom" translatable="false">Bloom</string>
     <string name="tagline">Tap. Clear. Bloom.</string>
 
     <!-- Home -->
@@ -65,9 +65,6 @@
         <item quantity="other">%1$d hearts lost</item>
     </plurals>
     <string name="new_best">New best!</string>
-    <string name="coach_tap_arrow">Tap an arrow with a clear path to the edge</string>
-    <string name="coach_blocked">Blocked! That cost a heart. Clear what is in front of it first</string>
-    <string name="coach_keep_going">Nice. Keep going — the order matters</string>
     <string name="a11y_board">Board of %1$d by %2$d, %3$d arrows left</string>
     <string name="zoom_reset" translatable="false">1×</string>
     <string name="a11y_zoom_reset">Reset zoom</string>
@@ -135,7 +132,6 @@
     <string name="revive_chances_left">%1$d of %2$d chances left this run</string>
     <string name="revived_toast">+2 hearts restored! Keep going</string>
     <string name="double_coins_ad">Watch Ad · 2× Coins (+%1$d)</string>
-    <string name="coins_badge">%1$d Coins</string>
     <string name="coins_earned_line">+%1$d Coins earned</string>
     <string name="coins_added">+%1$d Coins!</string>
     <string name="hints_added">+%1$d Hints added!</string>
@@ -224,4 +220,41 @@
     <string name="notif_streak_text">Quick Daily Bloom puzzle is waiting on your board.</string>
     <string name="notif_winback_title">Your gardens miss you</string>
     <string name="notif_winback_text">Come clear a calm arrow board — fresh puzzles and chests await.</string>
+    <string name="hero_caption_title">Tap an arrow. It flies the way it points.</string>
+    <string name="hero_caption_body">This board is live. Try it.</string>
+    <string name="hero_caption_blocked">Something is in its way. Try another arrow.</string>
+    <string name="home_day0_footer">%1$s levels · no timer · plays offline</string>
+    <string name="play_level">Play Level %1$d</string>
+    <string name="continue_level">Continue Level %1$d</string>
+    <string name="coach_l1_title">Tap an arrow.</string>
+    <string name="coach_l1_body">It flies out the way it points.</string>
+    <string name="coach_blocked_title">Something is in the way.</string>
+    <string name="coach_blocked_body">Clear the arrow in front first. A bump costs a heart.</string>
+    <string name="garden_label">Garden %1$d · %2$s</string>
+    <string name="garden_endless_label">Endless garden</string>
+    <string name="garden_position">%1$d of %2$d in this garden</string>
+    <string name="a11y_garden_stars">%1$d of %2$d stars in this garden</string>
+    <string name="chest_to_go">%1$d★ to chest</string>
+    <string name="chest_ready">Chest ready!</string>
+    <string name="daily_play_short">Play today</string>
+    <string name="daily_done_stars">Done · %1$d★</string>
+    <string name="lucky_chest_short">Lucky chest</string>
+    <string name="lucky_open">Open</string>
+    <string name="lucky_open_2x">Watch an ad for 2×</string>
+    <string name="quests_today">Today\'s quests</string>
+    <string name="quests_done_of">%1$d of %2$d</string>
+    <string name="quests_all_done">All done. See you tomorrow!</string>
+    <string name="a11y_shield_ready">Streak shield ready</string>
+    <plurals name="streak_days_label">
+        <item quantity="one">day streak</item>
+        <item quantity="other">day streak</item>
+    </plurals>
+    <plurals name="a11y_coins">
+        <item quantity="one">%1$d coin</item>
+        <item quantity="other">%1$d coins</item>
+    </plurals>
+    <plurals name="a11y_hints">
+        <item quantity="one">%1$d hint</item>
+        <item quantity="other">%1$d hints</item>
+    </plurals>
 </resources>

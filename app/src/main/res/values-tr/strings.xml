@@ -50,9 +50,6 @@
         <item quantity="other">%1$d kalp kaybedildi</item>
     </plurals>
     <string name="new_best">Yeni rekor!</string>
-    <string name="coach_tap_arrow">Kenara kadar yolu açık olan bir oka dokun</string>
-    <string name="coach_blocked">Engellendi! Bu bir kalbe mal oldu. Önce önündekini temizle</string>
-    <string name="coach_keep_going">Güzel. Devam et — sıra önemli</string>
     <string name="a11y_board">%1$d x %2$d tahta, %3$d ok kaldı</string>
     <string name="a11y_stars">5 yıldızdan %1$d</string>
     <string name="htp_1_title">Dokun ve kaydır</string>
@@ -117,7 +114,6 @@
     <string name="revive_chances_left">Bu oyunda %2$d şanstan %1$d kaldı</string>
     <string name="revived_toast">+2 kalp yenilendi! Devam et</string>
     <string name="double_coins_ad">Reklam İzle · 2× Altın (+%1$d)</string>
-    <string name="coins_badge">%1$d Altın</string>
     <string name="coins_earned_line">+%1$d Altın kazanıldı</string>
     <string name="coins_added">+%1$d Altın!</string>
     <string name="hints_added">+%1$d İpucu eklendi!</string>
@@ -207,4 +203,41 @@
     <string name="notif_winback_title">Bahçelerin seni özledi</string>
     <string name="notif_winback_text">Sakin bir ok tahtası çöz — yeni bulmacalar ve sandıklar bekliyor.</string>
     <string name="a11y_zoom_reset">Yakınlaştırmayı sıfırla</string>
+    <string name="hero_caption_title">Bir oka dokun. Gösterdiği yöne uçar.</string>
+    <string name="hero_caption_body">Bu tahta canlı. Hemen dene.</string>
+    <string name="hero_caption_blocked">Önünde bir şey var. Başka bir ok dene.</string>
+    <string name="home_day0_footer">%1$s seviye · süre yok · çevrimdışı oynanır</string>
+    <string name="play_level">Seviye %1$d Oyna</string>
+    <string name="continue_level">Seviye %1$d Devam Et</string>
+    <string name="coach_l1_title">Bir oka dokun.</string>
+    <string name="coach_l1_body">Gösterdiği yöne doğru dışarı uçar.</string>
+    <string name="coach_blocked_title">Önünde bir şey var.</string>
+    <string name="coach_blocked_body">Önce önündeki oku temizle. Çarpmak bir kalp götürür.</string>
+    <string name="garden_label">Bahçe %1$d · %2$s</string>
+    <string name="garden_endless_label">Sonsuz bahçe</string>
+    <string name="garden_position">Bu bahçede %1$d / %2$d</string>
+    <string name="a11y_garden_stars">Bu bahçede %1$d / %2$d yıldız</string>
+    <string name="chest_to_go">Sandığa %1$d★</string>
+    <string name="chest_ready">Sandık hazır!</string>
+    <string name="daily_play_short">Bugünü oyna</string>
+    <string name="daily_done_stars">Bitti · %1$d★</string>
+    <string name="lucky_chest_short">Şans sandığı</string>
+    <string name="lucky_open">Aç</string>
+    <string name="lucky_open_2x">2× için reklam izle</string>
+    <string name="quests_today">Bugünün görevleri</string>
+    <string name="quests_done_of">%1$d / %2$d</string>
+    <string name="quests_all_done">Hepsi bitti. Yarın görüşürüz!</string>
+    <string name="a11y_shield_ready">Seri kalkanı hazır</string>
+    <plurals name="streak_days_label">
+        <item quantity="one">günlük seri</item>
+        <item quantity="other">günlük seri</item>
+    </plurals>
+    <plurals name="a11y_coins">
+        <item quantity="one">%1$d altın</item>
+        <item quantity="other">%1$d altın</item>
+    </plurals>
+    <plurals name="a11y_hints">
+        <item quantity="one">%1$d ipucu</item>
+        <item quantity="other">%1$d ipucu</item>
+    </plurals>
 </resources>

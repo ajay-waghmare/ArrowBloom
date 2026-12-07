@@ -4,9 +4,11 @@ import android.app.Application
 import android.content.Context
 import android.provider.Settings
 import com.aweagle.arrowbloom.analytics.Analytics
+import com.aweagle.arrowbloom.data.Prefs
 import com.aweagle.arrowbloom.engagement.NotificationChannels
 import com.aweagle.arrowbloom.monetize.AdsConfig
 import com.aweagle.arrowbloom.monetize.AdsRules
+import com.aweagle.arrowbloom.ui.home.V11PrefsMigration
 import com.google.firebase.FirebaseApp
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -38,6 +40,7 @@ class ArrowBloomApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AdsConfig.appContext = applicationContext
+        V11PrefsMigration.applyTo(Prefs(this))
         NotificationChannels.ensureAll(this)
         if (!BuildConfig.ANALYTICS_ENABLED) return
         if (!Analytics.hasFirebase(this)) {

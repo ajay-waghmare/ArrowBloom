@@ -47,9 +47,6 @@
         <item quantity="other">하트 %1$d개 잃음</item>
     </plurals>
     <string name="new_best">신기록!</string>
-    <string name="coach_tap_arrow">가장자리까지 길이 비어 있는 화살표를 탭하세요</string>
-    <string name="coach_blocked">막혔어요! 하트 하나를 잃었어요. 앞에 있는 것부터 치우세요</string>
-    <string name="coach_keep_going">좋아요. 계속 — 순서가 중요해요</string>
     <string name="a11y_board">%1$d×%2$d 보드, 화살표 %3$d개 남음</string>
     <string name="a11y_stars">별 %1$d/5개</string>
     <string name="htp_1_title">탭해서 빼내기</string>
@@ -113,7 +110,6 @@
     <string name="revive_chances_left">이번 판 남은 기회 %1$d / %2$d회</string>
     <string name="revived_toast">하트 +2 회복! 계속 플레이하세요</string>
     <string name="double_coins_ad">광고 보기 · 코인 2배 (+%1$d)</string>
-    <string name="coins_badge">%1$d 코인</string>
     <string name="coins_earned_line">+%1$d 코인 획득</string>
     <string name="coins_added">+%1$d 코인!</string>
     <string name="hints_added">힌트 +%1$d개 추가!</string>
@@ -203,4 +199,38 @@
     <string name="notif_winback_title">정원이 당신을 기다려요</string>
     <string name="notif_winback_text">차분한 화살 보드를 풀어보세요 — 새로운 퍼즐과 상자가 기다립니다.</string>
     <string name="a11y_zoom_reset">확대/축소 재설정</string>
+    <string name="hero_caption_title">화살표를 탭하세요. 가리키는 방향으로 날아갑니다.</string>
+    <string name="hero_caption_body">이 보드는 바로 움직여요. 눌러보세요.</string>
+    <string name="hero_caption_blocked">앞에 다른 화살표가 있어요. 다른 화살표를 눌러보세요.</string>
+    <string name="home_day0_footer">%1$s개 레벨 · 시간 제한 없음 · 오프라인 플레이</string>
+    <string name="play_level">레벨 %1$d 플레이</string>
+    <string name="continue_level">레벨 %1$d 계속하기</string>
+    <string name="coach_l1_title">화살표를 탭하세요.</string>
+    <string name="coach_l1_body">가리키는 방향으로 날아갑니다.</string>
+    <string name="coach_blocked_title">앞에 무언가 막고 있어요.</string>
+    <string name="coach_blocked_body">앞에 있는 화살표를 먼저 치우세요. 부딪히면 하트가 줄어듭니다.</string>
+    <string name="garden_label">정원 %1$d · %2$s</string>
+    <string name="garden_endless_label">끝없는 정원</string>
+    <string name="garden_position">이 정원의 %1$d / %2$d</string>
+    <string name="a11y_garden_stars">이 정원의 별 %1$d / %2$d개</string>
+    <string name="chest_to_go">상자까지 %1$d★</string>
+    <string name="chest_ready">상자 열기 가능!</string>
+    <string name="daily_play_short">오늘 플레이</string>
+    <string name="daily_done_stars">완료 · %1$d★</string>
+    <string name="lucky_chest_short">행운 상자</string>
+    <string name="lucky_open">열기</string>
+    <string name="lucky_open_2x">광고 보고 2배 받기</string>
+    <string name="quests_today">오늘의 퀘스트</string>
+    <string name="quests_done_of">%1$d / %2$d</string>
+    <string name="quests_all_done">모두 완료! 내일 다시 만나요.</string>
+    <string name="a11y_shield_ready">연속 기록 보호막 준비됨</string>
+    <plurals name="streak_days_label">
+        <item quantity="other">일 연속</item>
+    </plurals>
+    <plurals name="a11y_coins">
+        <item quantity="other">코인 %1$d개</item>
+    </plurals>
+    <plurals name="a11y_hints">
+        <item quantity="other">힌트 %1$d개</item>
+    </plurals>
 </resources>

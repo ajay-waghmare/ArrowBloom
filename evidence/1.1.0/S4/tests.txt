@@ -1,0 +1,30 @@
+﻿TOTAL release unit tests: tests=121 failures=0 errors=0 skipped=1
+APK=app-release.apk bytes=9763118
+com.aweagle.arrowbloom.AllStringsTranslatedTest: tests=1 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.audio.HapticRulesTest: tests=2 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.audio.MusicEngineTest: tests=2 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.daily.DailyBloomTest: tests=4 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.data.PrefsTest: tests=2 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.data.RunCodecAndPrefsTest: tests=5 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.data.StreakRulesTest: tests=5 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engagement.PraiseDirectorTest: tests=15 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engagement.VoiceDefaultTest: tests=1 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engine.BoardTest: tests=4 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engine.CollisionDetectorTest: tests=6 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engine.DirectionTest: tests=4 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engine.GameEngineTest: tests=10 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engine.GardensTest: tests=5 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.engine.PuzzleGeneratorTest: tests=9 failures=0 errors=0 skipped=1
+com.aweagle.arrowbloom.engine.ScoringTest: tests=3 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.monetize.AdPreloadAndBannerRulesTest: tests=4 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.board.BoardGeometryTest: tests=4 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.board.GestureRulesTest: tests=4 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.board.ZoomMathTest: tests=3 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.design.ComfortTest: tests=1 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.design.GardenThemeTest: tests=3 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.design.WordArtSizeTest: tests=2 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.home.CoachRulesTest: tests=3 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.home.GardenCardTest: tests=3 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.home.HeroBoardControllerTest: tests=6 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.ui.home.HomeRevealTest: tests=4 failures=0 errors=0 skipped=0
+com.aweagle.arrowbloom.V11EngagementRulesTest: tests=6 failures=0 errors=0 skipped=0

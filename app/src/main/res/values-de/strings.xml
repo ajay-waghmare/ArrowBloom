@@ -50,9 +50,6 @@
         <item quantity="other">%1$d Herzen verloren</item>
     </plurals>
     <string name="new_best">Neuer Rekord!</string>
-    <string name="coach_tap_arrow">Tippe einen Pfeil mit freiem Weg zum Rand an</string>
-    <string name="coach_blocked">Blockiert! Das kostet ein Herz. Räume zuerst, was davor liegt</string>
-    <string name="coach_keep_going">Gut. Weiter so — die Reihenfolge zählt</string>
     <string name="a11y_board">Brett %1$d mal %2$d, noch %3$d Pfeile</string>
     <string name="a11y_stars">%1$d von 5 Sternen</string>
     <string name="htp_1_title">Antippen, hinausgleiten</string>
@@ -117,7 +114,6 @@
     <string name="revive_chances_left">Noch %1$d von %2$d Chancen in dieser Runde</string>
     <string name="revived_toast">+2 Herzen wiederhergestellt! Weiter so</string>
     <string name="double_coins_ad">Werbung · 2× Münzen (+%1$d)</string>
-    <string name="coins_badge">%1$d Münzen</string>
     <string name="coins_earned_line">+%1$d Münzen verdient</string>
     <string name="coins_added">+%1$d Münzen!</string>
     <string name="hints_added">+%1$d Tipps hinzugefügt!</string>
@@ -207,4 +203,41 @@
     <string name="notif_winback_title">Deine Gärten vermissen dich</string>
     <string name="notif_winback_text">Löse ein ruhiges Pfeilbrett — frische Rätsel und Truhen warten.</string>
     <string name="a11y_zoom_reset">Zoom zurücksetzen</string>
+    <string name="hero_caption_title">Tippe auf einen Pfeil. Er fliegt in seine Richtung.</string>
+    <string name="hero_caption_body">Dieses Brett ist aktiv. Probier es aus.</string>
+    <string name="hero_caption_blocked">Etwas steht im Weg. Nimm einen anderen Pfeil.</string>
+    <string name="home_day0_footer">%1$s Level · kein Timer · auch offline</string>
+    <string name="play_level">Level %1$d spielen</string>
+    <string name="continue_level">Level %1$d fortsetzen</string>
+    <string name="coach_l1_title">Tippe auf einen Pfeil.</string>
+    <string name="coach_l1_body">Er fliegt in die Richtung, in die er zeigt.</string>
+    <string name="coach_blocked_title">Etwas steht im Weg.</string>
+    <string name="coach_blocked_body">Räume zuerst den Pfeil davor weg. Ein Stoß kostet ein Herz.</string>
+    <string name="garden_label">Garten %1$d · %2$s</string>
+    <string name="garden_endless_label">Endloser Garten</string>
+    <string name="garden_position">%1$d von %2$d in diesem Garten</string>
+    <string name="a11y_garden_stars">%1$d von %2$d Sternen in diesem Garten</string>
+    <string name="chest_to_go">Noch %1$d★ bis zur Truhe</string>
+    <string name="chest_ready">Truhe bereit!</string>
+    <string name="daily_play_short">Heute spielen</string>
+    <string name="daily_done_stars">Erledigt · %1$d★</string>
+    <string name="lucky_chest_short">Glückstruhe</string>
+    <string name="lucky_open">Öffnen</string>
+    <string name="lucky_open_2x">Werbung für 2× ansehen</string>
+    <string name="quests_today">Heutige Aufgaben</string>
+    <string name="quests_done_of">%1$d von %2$d</string>
+    <string name="quests_all_done">Alles erledigt. Bis morgen!</string>
+    <string name="a11y_shield_ready">Serien-Schild bereit</string>
+    <plurals name="streak_days_label">
+        <item quantity="one">Tag Serie</item>
+        <item quantity="other">Tage Serie</item>
+    </plurals>
+    <plurals name="a11y_coins">
+        <item quantity="one">%1$d Münze</item>
+        <item quantity="other">%1$d Münzen</item>
+    </plurals>
+    <plurals name="a11y_hints">
+        <item quantity="one">%1$d Hinweis</item>
+        <item quantity="other">%1$d Hinweise</item>
+    </plurals>
 </resources>

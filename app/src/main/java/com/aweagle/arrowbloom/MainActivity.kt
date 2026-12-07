@@ -13,13 +13,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,8 +48,11 @@ import com.aweagle.arrowbloom.ui.Screen
 import com.aweagle.arrowbloom.ui.design.Comfort
 import com.aweagle.arrowbloom.ui.design.LocalComfort
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
+import com.aweagle.arrowbloom.ui.design.bloomSpring
 import com.aweagle.arrowbloom.ui.design.effectiveReduceMotion
 import com.aweagle.arrowbloom.ui.design.theme
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.delay
 import com.aweagle.arrowbloom.ui.screens.ArrowBottomNav
 import com.aweagle.arrowbloom.ui.screens.CalendarScreen
 import com.aweagle.arrowbloom.ui.screens.GameScreen
@@ -61,6 +72,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        vm.markAppCreated()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
@@ -162,10 +174,29 @@ private fun Root(vm: GameViewModel) {
                 Screen.SETTINGS -> SettingsScreen(state, vm)
             }
         }
-        if (onHub) {
-            Box(Modifier.align(Alignment.BottomCenter)) {
-                ArrowBottomNav(state.screen, state.palette.accent, questBadge, vm::selectTab)
+        val reduceMotion = LocalComfort.current.reduceMotion
+        val animateFirstReveal = state.reveal.tabs && !state.tabsRevealedSeen && !reduceMotion
+        LaunchedEffect(onHub, state.reveal.tabs, state.tabsRevealedSeen) {
+            if (onHub && state.reveal.tabs && !state.tabsRevealedSeen) {
+                delay(320L)
+                vm.markRevealStageSeen("tabs")
             }
+        }
+        AnimatedVisibility(
+            visible = onHub && state.reveal.tabs,
+            enter = when {
+                reduceMotion -> EnterTransition.None
+                animateFirstReveal -> slideInVertically(
+                    animationSpec = bloomSpring<IntOffset>() as FiniteAnimationSpec<IntOffset>,
+                ) { it } + fadeIn(tween(320))
+                else -> fadeIn(tween(150))
+            },
+            exit = fadeOut(tween(120)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            ArrowBottomNav(state.screen, state.palette.accent, questBadge, vm::selectTab)
+        }
+        if (onHub) {
             ToastHost(state, vm)
         }
     }

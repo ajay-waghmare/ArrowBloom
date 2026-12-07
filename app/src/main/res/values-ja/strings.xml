@@ -47,9 +47,6 @@
         <item quantity="other">ハートを%1$d個失いました</item>
     </plurals>
     <string name="new_best">自己ベスト更新!</string>
-    <string name="coach_tap_arrow">端まで道が空いている矢印をタップ</string>
-    <string name="coach_blocked">ブロック!ハートを1つ失いました。先に前にあるものをどかしましょう</string>
-    <string name="coach_keep_going">いいね。この調子 — 順番が大事</string>
     <string name="a11y_board">%1$d×%2$dの盤面、残り%3$d本</string>
     <string name="a11y_stars">星%1$d/5</string>
     <string name="htp_1_title">タップでスライド</string>
@@ -113,7 +110,6 @@
     <string name="revive_chances_left">この挑戦の残り復活回数：%1$d / %2$d</string>
     <string name="revived_toast">ハート +2 回復！そのまま続けよう</string>
     <string name="double_coins_ad">動画を見る · コイン2倍 (+%1$d)</string>
-    <string name="coins_badge">%1$d コイン</string>
     <string name="coins_earned_line">+%1$d コイン獲得</string>
     <string name="coins_added">+%1$d コイン！</string>
     <string name="hints_added">ヒント +%1$d 追加！</string>
@@ -203,4 +199,38 @@
     <string name="notif_winback_title">庭園があなたを待っています</string>
     <string name="notif_winback_text">静かな矢パズルでリフレッシュ — 新しいステージとチェストが待っています。</string>
     <string name="a11y_zoom_reset">ズームをリセット</string>
+    <string name="hero_caption_title">矢印をタップすると、指す方向へ飛びます。</string>
+    <string name="hero_caption_body">この盤面は動きます。試してみて。</string>
+    <string name="hero_caption_blocked">前に別の矢印があります。他の矢印を試して。</string>
+    <string name="home_day0_footer">%1$sステージ · 時間制限なし · オフライン対応</string>
+    <string name="play_level">レベル %1$d をプレイ</string>
+    <string name="continue_level">レベル %1$d を続ける</string>
+    <string name="coach_l1_title">矢印をタップ。</string>
+    <string name="coach_l1_body">向いている方向へ外に飛び出します。</string>
+    <string name="coach_blocked_title">前に何かあります。</string>
+    <string name="coach_blocked_body">先の矢印から片付けましょう。ぶつかるとハートが減ります。</string>
+    <string name="garden_label">ガーデン %1$d · %2$s</string>
+    <string name="garden_endless_label">エンドレスガーデン</string>
+    <string name="garden_position">このガーデンの %1$d / %2$d</string>
+    <string name="a11y_garden_stars">このガーデンの星 %1$d / %2$d 個</string>
+    <string name="chest_to_go">宝箱まであと %1$d★</string>
+    <string name="chest_ready">宝箱が受け取れます！</string>
+    <string name="daily_play_short">今日をプレイ</string>
+    <string name="daily_done_stars">完了 · %1$d★</string>
+    <string name="lucky_chest_short">ラッキー宝箱</string>
+    <string name="lucky_open">開ける</string>
+    <string name="lucky_open_2x">広告を見て2倍</string>
+    <string name="quests_today">今日のクエスト</string>
+    <string name="quests_done_of">%1$d / %2$d</string>
+    <string name="quests_all_done">すべて完了。また明日！</string>
+    <string name="a11y_shield_ready">連続シールド準備完了</string>
+    <plurals name="streak_days_label">
+        <item quantity="other">日連続</item>
+    </plurals>
+    <plurals name="a11y_coins">
+        <item quantity="other">コイン %1$d 枚</item>
+    </plurals>
+    <plurals name="a11y_hints">
+        <item quantity="other">ヒント %1$d 個</item>
+    </plurals>
 </resources>

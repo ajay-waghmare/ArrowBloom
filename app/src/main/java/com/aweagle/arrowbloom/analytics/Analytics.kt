@@ -61,6 +61,8 @@ interface Analytics {
         const val PRAISE_SHOWN = "praise_shown"
         const val PROP_VOICE_BUCKET = "voice_bucket"
         const val BOARD_ZOOM = "board_zoom"
+        const val HERO_BOARD_TAP = "hero_board_tap"
+        const val HOME_REVEAL = "home_reveal"
 
         fun create(context: Context): Analytics =
             if (BuildConfig.ANALYTICS_ENABLED && hasFirebase(context)) FirebaseAnalyticsHost(context) else NoOpAnalytics

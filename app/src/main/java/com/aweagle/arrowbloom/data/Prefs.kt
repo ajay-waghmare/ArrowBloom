@@ -298,6 +298,26 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean(KEY_SETTINGS_NEW_SEEN, false)
         set(value) = sp.edit { putBoolean(KEY_SETTINGS_NEW_SEEN, value) }
 
+    var heroPraised: Boolean
+        get() = sp.getBoolean(KEY_HERO_PRAISED, false)
+        set(value) = sp.edit { putBoolean(KEY_HERO_PRAISED, value) }
+
+    var blockedTaught: Boolean
+        get() = sp.getBoolean(KEY_BLOCKED_TAUGHT, false)
+        set(value) = sp.edit { putBoolean(KEY_BLOCKED_TAUGHT, value) }
+
+    var tabsRevealedSeen: Boolean
+        get() = sp.getBoolean(KEY_TABS_REVEALED_SEEN, false)
+        set(value) = sp.edit { putBoolean(KEY_TABS_REVEALED_SEEN, value) }
+
+    var cardsRevealedSeen: Boolean
+        get() = sp.getBoolean(KEY_CARDS_REVEALED_SEEN, false)
+        set(value) = sp.edit { putBoolean(KEY_CARDS_REVEALED_SEEN, value) }
+
+    var uiV11Migrated: Boolean
+        get() = sp.getBoolean(KEY_UI_V11_MIGRATED, false)
+        set(value) = sp.edit { putBoolean(KEY_UI_V11_MIGRATED, value) }
+
     /** Faint cell grid behind the arrows (the # button on the game screen). */
     var gridOn: Boolean
         get() = sp.getBoolean(KEY_GRID, false)
@@ -373,5 +393,10 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_VOICE_ON = "voice_on"
         private const val KEY_VOICE_BUCKET = "voice_bucket"
         private const val KEY_SETTINGS_NEW_SEEN = "settings_new_seen"
+        private const val KEY_HERO_PRAISED = "hero_praised"
+        private const val KEY_BLOCKED_TAUGHT = "blocked_taught"
+        private const val KEY_TABS_REVEALED_SEEN = "tabs_revealed_seen"
+        private const val KEY_CARDS_REVEALED_SEEN = "cards_revealed_seen"
+        private const val KEY_UI_V11_MIGRATED = "ui_v11_migrated"
     }
 }

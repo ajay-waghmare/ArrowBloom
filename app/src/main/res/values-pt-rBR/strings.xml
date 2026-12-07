@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="tagline">Toque. Limpe. Floresça.</string>
     <string name="journey">Jornada</string>
     <string name="level_n">Nível %1$d</string>
@@ -53,9 +53,6 @@
         <item quantity="many">%1$d corações perdidos</item>
     </plurals>
     <string name="new_best">Novo recorde!</string>
-    <string name="coach_tap_arrow">Toque em uma seta com o caminho livre até a borda</string>
-    <string name="coach_blocked">Bloqueada! Isso custou um coração. Libere primeiro o que está na frente</string>
-    <string name="coach_keep_going">Boa. Continue — a ordem importa</string>
     <string name="a11y_board">Tabuleiro de %1$d por %2$d, faltam %3$d setas</string>
     <string name="a11y_stars">%1$d de 5 estrelas</string>
     <string name="htp_1_title">Toque e deslize</string>
@@ -121,7 +118,6 @@
     <string name="revive_chances_left">Restam %1$d de %2$d chances nesta rodada</string>
     <string name="revived_toast">+2 corações restaurados! Continue</string>
     <string name="double_coins_ad">Ver anúncio · 2× Moedas (+%1$d)</string>
-    <string name="coins_badge">%1$d Moedas</string>
     <string name="coins_earned_line">+%1$d Moedas ganhas</string>
     <string name="coins_added">+%1$d Moedas!</string>
     <string name="hints_added">+%1$d Dicas adicionadas!</string>
@@ -211,4 +207,41 @@
     <string name="notif_winback_title">Seus jardins sentem sua falta</string>
     <string name="notif_winback_text">Venha limpar um tabuleiro relaxante — fases novas e baús esperam por você.</string>
     <string name="a11y_zoom_reset">Redefinir zoom</string>
+    <string name="hero_caption_title">Toque em uma seta. Ela voa para onde aponta.</string>
+    <string name="hero_caption_body">Este tabuleiro está ativo. Experimente.</string>
+    <string name="hero_caption_blocked">Há algo no caminho. Tente outra seta.</string>
+    <string name="home_day0_footer">%1$s fases · sem tempo · joga offline</string>
+    <string name="play_level">Jogar Nível %1$d</string>
+    <string name="continue_level">Continuar Nível %1$d</string>
+    <string name="coach_l1_title">Toque em uma seta.</string>
+    <string name="coach_l1_body">Ela sai voando na direção em que aponta.</string>
+    <string name="coach_blocked_title">Há algo no caminho.</string>
+    <string name="coach_blocked_body">Libere primeiro a seta da frente. Uma batida custa um coração.</string>
+    <string name="garden_label">Jardim %1$d · %2$s</string>
+    <string name="garden_endless_label">Jardim infinito</string>
+    <string name="garden_position">%1$d de %2$d neste jardim</string>
+    <string name="a11y_garden_stars">%1$d de %2$d estrelas neste jardim</string>
+    <string name="chest_to_go">%1$d★ para o baú</string>
+    <string name="chest_ready">Baú pronto!</string>
+    <string name="daily_play_short">Jogar hoje</string>
+    <string name="daily_done_stars">Feito · %1$d★</string>
+    <string name="lucky_chest_short">Baú da sorte</string>
+    <string name="lucky_open">Abrir</string>
+    <string name="lucky_open_2x">Assistir anúncio por 2×</string>
+    <string name="quests_today">Missões de hoje</string>
+    <string name="quests_done_of">%1$d de %2$d</string>
+    <string name="quests_all_done">Tudo concluído. Até amanhã!</string>
+    <string name="a11y_shield_ready">Escudo de sequência pronto</string>
+    <plurals name="streak_days_label" tools:ignore="ImpliedQuantity">
+        <item quantity="one">dia seguido</item>
+        <item quantity="other">dias seguidos</item>
+    </plurals>
+    <plurals name="a11y_coins">
+        <item quantity="one">%1$d moeda</item>
+        <item quantity="other">%1$d moedas</item>
+    </plurals>
+    <plurals name="a11y_hints">
+        <item quantity="one">%1$d dica</item>
+        <item quantity="other">%1$d dicas</item>
+    </plurals>
 </resources>
