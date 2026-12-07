@@ -1,0 +1,4 @@
+﻿S1: 14 keys checked, 14 ok
+S2: 15 keys checked, 15 ok
+S3: 2 keys checked, 2 ok
+RESULT: pass (0 WARN)

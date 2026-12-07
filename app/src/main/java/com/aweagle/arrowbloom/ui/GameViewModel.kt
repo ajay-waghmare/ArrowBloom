@@ -233,6 +233,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var praiseDueJob: Job? = null
     private var praiseClearJob: Job? = null
     private var clearVoiceJob: Job? = null
+    private var completeJob: Job? = null
     private var isUpgradeInstall = false
     private val rcActivationListener: () -> Unit = { decideVoiceBucketIfNeeded(atPraiseMoment = false) }
 
@@ -473,6 +474,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         praiseDueJob?.cancel()
         praiseClearJob?.cancel()
         clearVoiceJob?.cancel()
+        completeJob?.cancel()
         praiseDirector.onBoardStart()
         boardSeq++
         if (runMode == RunMode.LEVEL) {
@@ -534,12 +536,30 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- core gameplay & multiple chances ------------------------------------------------
 
-    fun onArrowPressed(arrowId: Int) {
+    fun skipClearCascade() {
+        val e = engine ?: return
+        if (e.isLevelCompleted && _uiState.value.outcome == null) {
+            completeJob?.cancel()
+            completeJob = null
+            finishBoard(e)
+        }
+    }
+
+    fun onArrowPressed(arrowId: Int?) {
+        if (arrowId == null) return
         val e = engine ?: return
         if (_uiState.value.outcome != null || _uiState.value.failed) return
         if (e.board.getArrowById(arrowId) == null) return
         music.pressTick()
         feedback.tick()
+    }
+
+    fun onBoardZoomThreshold(level: Int, maxScale: Float) {
+        val rounded = kotlin.math.round(maxScale * 10f) / 10f
+        analytics.event(
+            Analytics.BOARD_ZOOM,
+            mapOf("level" to level, "max_scale" to rounded),
+        )
     }
 
     fun onArrowTapped(arrowId: Int) {
@@ -615,8 +635,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             adHost.preloadRewarded("near_win")
         }
         if (result.isLevelCompleted) {
-            viewModelScope.launch {
-                delay(COMPLETE_DELAY_MS)
+            val reduceMotionNow = _uiState.value.reduceMotion || _uiState.value.systemReduceMotion
+            val delayMs = if (reduceMotionNow) REDUCE_MOTION_COMPLETE_DELAY_MS else COMPLETE_DELAY_MS
+            completeJob?.cancel()
+            completeJob = viewModelScope.launch {
+                delay(delayMs)
                 finishBoard(e)
             }
         }
@@ -1556,7 +1579,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().getString(praiseResForKey(voiceKey))
 
     companion object {
-        private const val COMPLETE_DELAY_MS = 520L
+        private const val COMPLETE_DELAY_MS = 900L
+        private const val REDUCE_MOTION_COMPLETE_DELAY_MS = 400L
         private const val HINT_MS = 4000L
         private const val PRAISE_DISPLAY_MS = 1600L
     }

@@ -202,4 +202,5 @@
     <string name="notif_streak_text">今日のデイリーブルームがボードで待っています。</string>
     <string name="notif_winback_title">庭園があなたを待っています</string>
     <string name="notif_winback_text">静かな矢パズルでリフレッシュ — 新しいステージとチェストが待っています。</string>
+    <string name="a11y_zoom_reset">ズームをリセット</string>
 </resources>

@@ -69,6 +69,8 @@
     <string name="coach_blocked">Blocked! That cost a heart. Clear what is in front of it first</string>
     <string name="coach_keep_going">Nice. Keep going — the order matters</string>
     <string name="a11y_board">Board of %1$d by %2$d, %3$d arrows left</string>
+    <string name="zoom_reset" translatable="false">1×</string>
+    <string name="a11y_zoom_reset">Reset zoom</string>
     <string name="a11y_stars">%1$d of 5 stars</string>
 
     <!-- How to play -->

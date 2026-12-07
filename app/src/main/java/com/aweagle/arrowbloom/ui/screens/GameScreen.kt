@@ -183,6 +183,10 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                         showGrid = state.showGrid,
                         contentDescription = stringResource(R.string.a11y_board, state.board.rows, state.board.cols, state.remainingArrows),
                         onArrowTapped = vm::onArrowTapped,
+                        onArrowPressed = vm::onArrowPressed,
+                        onZoomOverThreshold = { maxScale -> vm.onBoardZoomThreshold(state.level, maxScale) },
+                        onCascadeTapSkip = vm::skipClearCascade,
+                        boardSeq = state.boardSeq,
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
                     )
                 }

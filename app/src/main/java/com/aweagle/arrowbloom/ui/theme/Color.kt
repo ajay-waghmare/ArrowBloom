@@ -28,6 +28,8 @@ val GoldText = Color(0xFF9A6A00)
 val StarEmpty = Color(0xFFDDE2EC)
 val PetalPink = Color(0xFFFF8FB1)
 val PetalGold = Color(0xFFFFC94D)
+val Stem = Color(0xFF8CC7A1)
+val Leaf = Color(0xFF5DAF80)
 
 // Direction A fixed word-art palette (consistent across every garden)
 val WordArtRim = Color(0xFFB8400E)

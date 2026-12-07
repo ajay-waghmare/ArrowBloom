@@ -206,4 +206,5 @@
     <string name="notif_streak_text">Ein kurzes Tägliche-Blüte-Rätsel wartet auf dich.</string>
     <string name="notif_winback_title">Deine Gärten vermissen dich</string>
     <string name="notif_winback_text">Löse ein ruhiges Pfeilbrett — frische Rätsel und Truhen warten.</string>
+    <string name="a11y_zoom_reset">Zoom zurücksetzen</string>
 </resources>

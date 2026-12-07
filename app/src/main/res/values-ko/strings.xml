@@ -202,4 +202,5 @@
     <string name="notif_streak_text">가벼운 일일 블룸 퍼즐이 기다리고 있습니다.</string>
     <string name="notif_winback_title">정원이 당신을 기다려요</string>
     <string name="notif_winback_text">차분한 화살 보드를 풀어보세요 — 새로운 퍼즐과 상자가 기다립니다.</string>
+    <string name="a11y_zoom_reset">확대/축소 재설정</string>
 </resources>

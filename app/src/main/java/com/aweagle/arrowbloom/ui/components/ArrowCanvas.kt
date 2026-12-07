@@ -9,9 +9,12 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,18 +26,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -49,99 +57,100 @@ import com.aweagle.arrowbloom.engine.GridPos
 import com.aweagle.arrowbloom.ui.BlockedEvent
 import com.aweagle.arrowbloom.ui.EscapeEvent
 import com.aweagle.arrowbloom.ui.LocalReduceMotion
+import com.aweagle.arrowbloom.ui.board.BoardGeometry
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawArrowPressed
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawArrowRest
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawBlockedTrace
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawBloom
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawDots
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawHint
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawRipple
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawSightline
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawTapMarker
+import com.aweagle.arrowbloom.ui.board.BoardRenderResources
+import com.aweagle.arrowbloom.ui.board.BoardZoomPill
+import com.aweagle.arrowbloom.ui.board.BoardZoomState
+import com.aweagle.arrowbloom.ui.board.boardTransform
+import com.aweagle.arrowbloom.ui.board.rememberBoardZoomState
 import com.aweagle.arrowbloom.ui.theme.AccentError
-import com.aweagle.arrowbloom.ui.theme.DotColor
-import com.aweagle.arrowbloom.ui.theme.GardenPalette
 import com.aweagle.arrowbloom.ui.theme.GridLine
+import com.aweagle.arrowbloom.ui.theme.GardenPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.min
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** How long the slide-and-bump after a wrong tap takes; the view model waits for it. */
 fun bumpDurationMs(freeSteps: Int): Long = (280L + 70L * freeSteps).coerceAtMost(900L)
 
-/** Line thickness as a share of a cell, capped so lines stay slim on small boards. */
-private const val STROKE_PER_CELL = 0.13f
-private val MAX_STROKE = 5.dp
-private val MAX_DOT = 3.dp
-
-/** The first, small boards would otherwise get giant cells; past this size the board just sits smaller. */
-private val MAX_CELL = 64.dp
-
-/** Arrowhead size in line widths: length ahead of the head point, and half its width. */
-private const val HEAD_LENGTH = 2.3f
-private const val HEAD_HALF_WIDTH = 1.4f
-
-/** How far a line runs past the centre of its tail cell, in cells. */
-private const val TAIL = 0.16f
-
-/**
- * An arrow moving along its own line: out of the board, or forward and back after a wrong tap.
- * [track] is in grid units (cell centres at x + 0.5): the body from tail to head, then the
- * straight line ahead of the head. The arrow is the stretch of the track from s to s + length.
- */
 private class Flight(
     val arrow: Arrow,
-    val track: List<Offset>,
+    val trackX: FloatArray,
+    val trackY: FloatArray,
+    val trackLen: Int,
     val escape: Boolean,
     val reach: Float,
     val progress: Animatable<Float, AnimationVector1D>,
+    val fadeAlpha: Animatable<Float, AnimationVector1D> = Animatable(1f),
 )
 
-/** Petals bursting at the point where an arrow left the board. */
-private class Bloom(val at: Offset, val petals: Int, var life: Float, val maxLife: Float)
+private class PetalBurst(
+    val atCol: Float,
+    val atRow: Float,
+    val petals: Int,
+    var life: Float,
+    val maxLife: Float,
+)
 
-private class Geo(val cell: Float, val ox: Float, val oy: Float) {
-    fun px(g: Offset) = Offset(ox + g.x * cell, oy + g.y * cell)
-    fun grid(p: Offset) = Offset((p.x - ox) / cell, (p.y - oy) / cell)
-}
+private class RippleVisual(
+    val at: GridPos,
+    val progress: Animatable<Float, AnimationVector1D>,
+)
 
-private fun geoFor(width: Float, height: Float, board: Board, maxCell: Float): Geo {
-    val cell = min(min(width / board.cols, height / board.rows), maxCell)
-    return Geo(cell, (width - board.cols * cell) / 2f, (height - board.rows * cell) / 2f)
-}
+private class BlockedVisual(
+    val arrow: Arrow,
+    val blockerCell: GridPos,
+    val quietCells: Set<GridPos>,
+    val fadeAlpha: Animatable<Float, AnimationVector1D>,
+)
 
-private fun centre(p: GridPos) = Offset(p.col + 0.5f, p.row + 0.5f)
-private fun vec(d: Direction) = Offset(d.dCol.toFloat(), d.dRow.toFloat())
+private class CachedArrowPaths(
+    val arrow: Arrow,
+    val linePath: Path,
+    val headPath: Path,
+)
 
-/** Tail to head, then [ahead] more cells in the head's direction. */
-private fun trackOf(arrow: Arrow, ahead: Int): List<Offset> {
-    val out = ArrayList<Offset>(arrow.body.size + ahead)
-    for (i in arrow.body.indices.reversed()) out.add(centre(arrow.body[i]))
-    val h = centre(arrow.head)
-    val d = vec(arrow.direction)
-    for (k in 1..ahead) out.add(h + d * k.toFloat())
-    return out
-}
-
-/** The point at arc length [x] along [track]; segments are one cell long, so x indexes it. */
-private fun pointAt(track: List<Offset>, x: Float): Offset {
-    val i = floor(x).toInt().coerceIn(0, track.size - 2)
-    val f = x - i
-    return track[i] + (track[i + 1] - track[i]) * f
-}
-
-/** The stretch of [track] from [from] to [to] as a polyline (extrapolates a little past the tail). */
-private fun stretch(track: List<Offset>, from: Float, to: Float): List<Offset> {
-    val pts = ArrayList<Offset>()
-    pts.add(pointAt(track, from))
-    var i = floor(from).toInt() + 1
-    while (i < to && i < track.size) {
-        if (i > from) pts.add(track[i])
-        i++
+private fun buildTrackArrays(arrow: Arrow, ahead: Int): Pair<FloatArray, FloatArray> {
+    val body = arrow.body
+    val total = body.size + ahead
+    val xs = FloatArray(total)
+    val ys = FloatArray(total)
+    var idx = 0
+    for (i in body.indices.reversed()) {
+        xs[idx] = body[i].col + 0.5f
+        ys[idx] = body[i].row + 0.5f
+        idx++
     }
-    pts.add(pointAt(track, to))
-    return pts
+    val hx = arrow.head.col + 0.5f
+    val hy = arrow.head.row + 0.5f
+    val dx = arrow.direction.dCol.toFloat()
+    val dy = arrow.direction.dRow.toFloat()
+    for (k in 1..ahead) {
+        xs[idx] = hx + dx * k
+        ys[idx] = hy + dy * k
+        idx++
+    }
+    return xs to ys
 }
 
 /**
- * The board: dots on empty cells, ink lines for arrows, the hint glow, the slide-out and
- * bump animations, and the petal bursts that give the game its name.
+ * The living board (S3 Direction A): cached rest geometry (`STROKE_PER_CELL = 0.13`, butt caps,
+ * miter joins), persistent signature blooms on escaped heads, finger-down press lift + neutral
+ * sightline, blocked trace/starburst, hint halo rings, 1x-2.4x pinch zoom + pan, escape ripple,
+ * petal puff, clear bloom cascade, and optional hero tap marker.
  */
 @Composable
 fun ArrowCanvas(
@@ -156,209 +165,580 @@ fun ArrowCanvas(
     contentDescription: String,
     onArrowTapped: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onArrowPressed: (Int?) -> Unit = {},
+    zoomState: BoardZoomState? = null,
+    tapMarker: GridPos? = null,
+    interactive: Boolean = true,
+    showZoomPill: Boolean = true,
+    onZoomOverThreshold: ((Float) -> Unit)? = null,
+    onCascadeTapSkip: () -> Unit = {},
+    boardSeq: Long = 0L,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val maxCellPx = with(density) { BoardGeometry.MAX_CELL_DP.dp.toPx() }
+    val effectiveZoom = zoomState ?: rememberBoardZoomState(boardSeq)
+
     val flights = remember { mutableStateMapOf<Int, Flight>() }
-    val blooms = remember { mutableStateListOf<Bloom>() }
-    var bloomFrame by remember { mutableLongStateOf(0L) }
+    val petalBursts = remember { mutableStateListOf<PetalBurst>() }
+    var burstFrame by remember { mutableLongStateOf(0L) }
+    val ripples = remember { mutableStateMapOf<Int, RippleVisual>() }
+    val bloomScales = remember { mutableStateMapOf<Int, Animatable<Float, AnimationVector1D>>() }
+    val bloomAlphas = remember { mutableStateMapOf<Int, Animatable<Float, AnimationVector1D>>() }
+    val blockedVisuals = remember { mutableStateMapOf<Int, BlockedVisual>() }
     var flashId by remember { mutableStateOf<Int?>(null) }
     val flash = remember { Animatable(0f) }
+    var pressedArrowId by remember { mutableStateOf<Int?>(null) }
+    val dotsAlpha = remember { Animatable(1f) }
+    var cascadeRunning by remember { mutableStateOf(false) }
+
+    LaunchedEffect(boardSeq, interactive) {
+        if (!interactive) {
+            pressedArrowId = null
+            onArrowPressed(null)
+        }
+        dotsAlpha.snapTo(1f)
+        cascadeRunning = false
+    }
 
     LaunchedEffect(escapeEvent?.seq) {
         val ev = escapeEvent ?: return@LaunchedEffect
         val a = ev.arrow
         val ray = CollisionDetector.rayLength(a.head, a.direction, board.rows, board.cols)
-        val bloom = Bloom(
-            at = centre(a.head) + vec(a.direction) * (ray + 0.5f),
-            petals = (5 + ev.combo / 2).coerceIn(5, 9),
-            life = 0f,
-            maxLife = if (reduceMotion) 0.3f else 0.7f,
-        )
+        val bodyLen = (a.body.size - 1).coerceAtLeast(1)
+
         if (reduceMotion) {
-            blooms.add(bloom)
-            return@LaunchedEffect
-        }
-        val reach = ray + a.body.size + 1.5f
-        val duration = (220 + 24 * reach).toInt().coerceAtMost(700)
-        val flight = Flight(a, trackOf(a, ceil(reach).toInt() + 2), escape = true, reach = reach, progress = Animatable(0f))
-        flights[a.id] = flight
-        // Own coroutines: the next tap must not cancel this flight half way.
-        scope.launch {
-            try {
-                flight.progress.animateTo(1f, tween(duration, easing = FastOutLinearInEasing))
-            } finally {
-                if (flights[a.id] === flight) flights.remove(a.id)
+            val (tx, ty) = buildTrackArrays(a, 1)
+            val f = Flight(a, tx, ty, tx.size, escape = true, reach = 0f, progress = Animatable(0f))
+            flights[a.id] = f
+            val scaleAnim = Animatable(1f)
+            val alphaAnim = Animatable(0f)
+            bloomScales[a.id] = scaleAnim
+            bloomAlphas[a.id] = alphaAnim
+            scope.launch {
+                try {
+                    f.fadeAlpha.animateTo(0f, tween(150))
+                } finally {
+                    if (flights[a.id] === f) flights.remove(a.id)
+                }
+            }
+            scope.launch {
+                alphaAnim.animateTo(1f, tween(150))
+                bloomAlphas.remove(a.id)
+                bloomScales.remove(a.id)
+            }
+        } else {
+            val reach = ray + a.body.size + 1.5f
+            val duration = (220 + 24 * reach).toInt().coerceAtMost(700)
+            val ahead = ceil(reach).toInt() + 2
+            val (tx, ty) = buildTrackArrays(a, ahead)
+            val flight = Flight(a, tx, ty, tx.size, escape = true, reach = reach, progress = Animatable(0f))
+            flights[a.id] = flight
+
+            val scaleAnim = Animatable(0f)
+            val alphaAnim = Animatable(1f)
+            bloomScales[a.id] = scaleAnim
+            bloomAlphas[a.id] = alphaAnim
+
+            // Ripple at head cell on start (S3 §3.3).
+            val rip = RippleVisual(a.head, Animatable(0f))
+            ripples[a.id] = rip
+            scope.launch {
+                try {
+                    rip.progress.animateTo(1f, tween(350))
+                } finally {
+                    if (ripples[a.id] === rip) ripples.remove(a.id)
+                }
+            }
+
+            // Slide arrow along its track.
+            scope.launch {
+                try {
+                    flight.progress.animateTo(1f, tween(duration, easing = FastOutLinearInEasing))
+                } finally {
+                    if (flights[a.id] === flight) flights.remove(a.id)
+                }
+            }
+
+            // Bloom springs open when the tail leaves the head cell.
+            scope.launch {
+                val tailFrac = (bodyLen / reach).coerceIn(0f, 0.8f)
+                delay((duration * sqrt(tailFrac) * 0.9f).toLong())
+                scaleAnim.animateTo(1.08f, spring(dampingRatio = 0.55f, stiffness = 460f))
+                scaleAnim.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 420f))
+                if (!cascadeRunning) {
+                    bloomScales.remove(a.id)
+                    bloomAlphas.remove(a.id)
+                }
+            }
+
+            // Petal puff when the head crosses the edge.
+            val hx = a.head.col + 0.5f + a.direction.dCol * (ray + 0.5f)
+            val hy = a.head.row + 0.5f + a.direction.dRow * (ray + 0.5f)
+            val burst = PetalBurst(hx, hy, (5 + ev.combo / 2).coerceIn(5, 9), life = 0f, maxLife = 0.7f)
+            scope.launch {
+                delay((duration * sqrt(((ray + 0.5f) / reach).coerceIn(0f, 1f))).toLong())
+                petalBursts.add(burst)
             }
         }
-        // The petals open when the head crosses the edge (the easing is roughly quadratic).
-        scope.launch {
-            delay((duration * sqrt(((ray + 0.5f) / reach).coerceIn(0f, 1f))).toLong())
-            blooms.add(bloom)
+
+        // Clear cascade when the final arrow escapes (S3 §3.6).
+        if (board.isCompleted && !cascadeRunning) {
+            cascadeRunning = true
+            val escaped = board.arrows.values.filter { it.state == ArrowState.ESCAPED }
+                .sortedBy {
+                    hypot(
+                        (it.head.col - a.head.col).toFloat(),
+                        (it.head.row - a.head.row).toFloat(),
+                    )
+                }
+            if (reduceMotion) {
+                scope.launch {
+                    dotsAlpha.animateTo(0f, tween(150))
+                }
+            } else {
+                val lastReach = ray + a.body.size + 1.5f
+                val waitFlight = ((220 + 24 * lastReach).toInt().coerceAtMost(700) * 0.65f).toLong().coerceAtMost(420L)
+                scope.launch {
+                    delay(waitFlight)
+                    launch { dotsAlpha.animateTo(0f, tween(300)) }
+                    escaped.forEachIndexed { idx, escArrow ->
+                        val sc = bloomScales.getOrPut(escArrow.id) { Animatable(1f) }
+                        launch {
+                            delay(idx * 25L)
+                            sc.animateTo(1.30f, tween(130, easing = FastOutSlowInEasing))
+                            sc.animateTo(1f, tween(130, easing = FastOutSlowInEasing))
+                        }
+                    }
+                }
+            }
         }
     }
 
     LaunchedEffect(blockedEvent?.seq) {
         val ev = blockedEvent ?: return@LaunchedEffect
         val a = board.getArrowById(ev.arrowId) ?: return@LaunchedEffect
-        val duration = bumpDurationMs(ev.freeSteps)
+        val blockerCell = a.head.moved(a.direction, ev.freeSteps + 1)
+        val quiet = BoardGeometry.sightlineCells(a.head, a.direction, board.cols, board.rows)
+        val bumpMs = bumpDurationMs(ev.freeSteps)
+
         if (!reduceMotion) {
-            val flight = Flight(a, trackOf(a, ev.freeSteps + 2), escape = false, reach = ev.freeSteps + 0.3f, progress = Animatable(0f))
+            val (tx, ty) = buildTrackArrays(a, ev.freeSteps + 2)
+            val flight = Flight(a, tx, ty, tx.size, escape = false, reach = ev.freeSteps + 0.3f, progress = Animatable(0f))
             flights[a.id] = flight
             scope.launch {
                 try {
-                    flight.progress.animateTo(1f, tween(duration.toInt(), easing = LinearEasing))
+                    flight.progress.animateTo(1f, tween(bumpMs.toInt(), easing = LinearEasing))
                 } finally {
                     if (flights[a.id] === flight) flights.remove(a.id)
                 }
+                val bv = BlockedVisual(a, blockerCell, quiet, Animatable(1f))
+                blockedVisuals[a.id] = bv
+                delay(600L)
+                bv.fadeAlpha.animateTo(0f, tween(200))
+                if (blockedVisuals[a.id] === bv) blockedVisuals.remove(a.id)
             }
-        }
-        scope.launch {
-            if (!reduceMotion) delay(duration / 2)
-            flashId = ev.blockerId
-            flash.snapTo(1f)
-            flash.animateTo(0f, tween(560))
-            if (flashId == ev.blockerId) flashId = null
+            scope.launch {
+                delay(bumpMs / 2)
+                flashId = ev.blockerId
+                flash.snapTo(1f)
+                flash.animateTo(0f, tween(560))
+                if (flashId == ev.blockerId) flashId = null
+            }
+        } else {
+            val bv = BlockedVisual(a, blockerCell, quiet, Animatable(1f))
+            blockedVisuals[a.id] = bv
+            scope.launch {
+                delay(600L)
+                bv.fadeAlpha.animateTo(0f, tween(150))
+                if (blockedVisuals[a.id] === bv) blockedVisuals.remove(a.id)
+            }
+            scope.launch {
+                flashId = ev.blockerId
+                flash.snapTo(1f)
+                delay(600L)
+                flash.animateTo(0f, tween(150))
+                if (flashId == ev.blockerId) flashId = null
+            }
         }
     }
 
-    val bloomsActive = blooms.isNotEmpty()
-    LaunchedEffect(bloomsActive) {
-        if (!bloomsActive) return@LaunchedEffect
+    val burstsActive = petalBursts.isNotEmpty()
+    LaunchedEffect(burstsActive) {
+        if (!burstsActive) return@LaunchedEffect
         var last = 0L
-        while (blooms.isNotEmpty()) {
+        while (petalBursts.isNotEmpty()) {
             withFrameNanos { t ->
                 if (last == 0L) last = t
                 val dt = ((t - last) / 1_000_000_000f).coerceAtMost(0.05f)
                 last = t
-                for (i in blooms.indices.reversed()) {
-                    val b = blooms[i]
+                for (i in petalBursts.indices.reversed()) {
+                    val b = petalBursts[i]
                     b.life += dt
-                    if (b.life >= b.maxLife) blooms.removeAt(i)
+                    if (b.life >= b.maxLife) petalBursts.removeAt(i)
                 }
-                bloomFrame = t
+                burstFrame = t
             }
         }
     }
 
     val activeBeaconId = hintArrowId ?: guidedArrowId
-    val hintPulse = if (activeBeaconId != null && !reduceMotion) {
-        val transition = rememberInfiniteTransition(label = "hint")
-        val v by transition.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "hintPulse",
-        )
-        v
-    } else 1f
+    val hintTransition = rememberInfiniteTransition(label = "hintAndTap")
+    val hintRaw by hintTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "hintPulse",
+    )
+    val tapRaw by hintTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "tapMarkerPulse",
+    )
 
-    Canvas(
-        modifier = modifier
-            .semantics { this.contentDescription = contentDescription }
-            .pointerInput(board) {
-                detectTapGestures { tap ->
-                    val geo = geoFor(size.width.toFloat(), size.height.toFloat(), board, MAX_CELL.toPx())
-                    nearestArrow(board, geo.grid(tap))?.let(onArrowTapped)
+    val hintPulseScale = if (activeBeaconId != null && !reduceMotion) 1f + 0.08f * hintRaw else 1f
+    val hintPulseAlpha = if (activeBeaconId != null && !reduceMotion) 0.70f + 0.30f * hintRaw else 1f
+    val tapMarkerScale = if (tapMarker != null && !reduceMotion) tapRaw else 1f
+
+    Box(modifier = modifier.clipToBounds()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { this.contentDescription = contentDescription }
+                .onSizeChanged { s ->
+                    if (s.width > 0 && s.height > 0) {
+                        effectiveZoom.clampForSize(s.width.toFloat(), s.height.toFloat())
+                    }
                 }
-            },
-    ) {
-        @Suppress("UNUSED_EXPRESSION") bloomFrame
-        val geo = geoFor(size.width, size.height, board, MAX_CELL.toPx())
-        val cell = geo.cell
-        // Lines stay slim on small boards: a share of the cell, capped in dp.
-        val stroke = min(cell * STROKE_PER_CELL, MAX_STROKE.toPx())
-        val dot = min(cell * 0.075f, MAX_DOT.toPx())
+                .boardTransform(
+                    zoomState = effectiveZoom,
+                    interactive = interactive,
+                    hitTestArrow = { boardPos, w, h ->
+                        val (cell, ox, oy) = BoardGeometry.boardOriginAndCell(
+                            width = w,
+                            height = h,
+                            cols = board.cols,
+                            rows = board.rows,
+                            maxCellPx = maxCellPx,
+                        )
+                        val gx = (boardPos.x - ox) / cell
+                        val gy = (boardPos.y - oy) / cell
+                        BoardGeometry.nearestArrow(board, gx, gy)
+                    },
+                    onPressedArrowChanged = { id ->
+                        if (pressedArrowId != id) {
+                            pressedArrowId = id
+                            onArrowPressed(id)
+                        }
+                    },
+                    onArrowTapped = { id -> onArrowTapped(id) },
+                    onCascadeTapSkip = if (board.isCompleted) onCascadeTapSkip else null,
+                    onZoomThresholdReached = onZoomOverThreshold,
+                    key = board,
+                )
+                .drawWithCache {
+                    val (cell, ox, oy) = BoardGeometry.boardOriginAndCell(
+                        width = size.width,
+                        height = size.height,
+                        cols = board.cols,
+                        rows = board.rows,
+                        maxCellPx = BoardGeometry.MAX_CELL_DP.dp.toPx(),
+                    )
+                    val stroke = BoardGeometry.strokeWidthPx(cell, BoardGeometry.MAX_STROKE_DP.dp.toPx())
+                    val bodyStroke = stroke * arrowStyle.strokeScale
+                    val dotRadius = BoardGeometry.dotRadiusPx(cell, BoardGeometry.MAX_DOT_DP.dp.toPx())
+                    val bloomRadPx = cell * BoardGeometry.BLOOM_RADIUS_CELL
+                    val resources = BoardRenderResources(bloomRadPx)
+                    val sightlineDash = PathEffect.dashPathEffect(floatArrayOf(0.1f, 0.21f * cell), 0f)
+                    val blockedDash = PathEffect.dashPathEffect(floatArrayOf(0.09f * cell, 0.11f * cell), 0f)
 
-        // 1. Optional grid, then a dot on every empty playable cell.
-        for (r in 0 until board.rows) for (c in 0 until board.cols) {
-            val p = GridPos(r, c)
-            if (!board.isPlayable(p)) continue
-            if (showGrid) {
-                drawRect(GridLine, geo.px(Offset(c.toFloat(), r.toFloat())), Size(cell, cell), style = Stroke(1.dp.toPx()))
-            }
-            if (board.getArrowAt(p) == null) drawCircle(DotColor, dot, geo.px(centre(p)))
-        }
+                    val gridPath = if (showGrid) {
+                        Path().apply {
+                            for (r in 0 until board.rows) {
+                                for (c in 0 until board.cols) {
+                                    val p = GridPos(r, c)
+                                    if (!board.isPlayable(p)) continue
+                                    val x = ox + c * cell
+                                    val y = oy + r * cell
+                                    moveTo(x, y)
+                                    lineTo(x + cell, y)
+                                    lineTo(x + cell, y + cell)
+                                    lineTo(x, y + cell)
+                                    close()
+                                }
+                            }
+                        }
+                    } else null
+                    val gridStrokePx = 1.dp.toPx()
 
-        // 2. Arrows at rest.
-        val bodyStroke = stroke * arrowStyle.strokeScale
-        val arrowInk = if (arrowStyle == ArrowStyles.INK) palette.ink else arrowStyle.strokeColor
-        for (arrow in board.arrows.values) {
-            if (arrow.state == ArrowState.ESCAPED || flights.containsKey(arrow.id)) continue
-            val track = trackOf(arrow, 1)
-            val pts = stretch(track, -TAIL, (arrow.body.size - 1).toFloat()).map(geo::px)
-            val hinted = arrow.id == hintArrowId || arrow.id == guidedArrowId
-            val color = when {
-                arrow.state == ArrowState.BLOCKED -> AccentError
-                arrow.id == flashId -> lerp(arrowInk, AccentError, flash.value)
-                hinted -> palette.accent
-                else -> arrowInk
-            }
-            drawLineArrow(pts, arrow.direction, bodyStroke, color, 1f, if (hinted) palette.accent.copy(alpha = 0.22f * hintPulse) else null)
-        }
+                    val cachedArrows = ArrayList<CachedArrowPaths>(board.arrows.size)
+                    val cachedById = HashMap<Int, CachedArrowPaths>(board.arrows.size)
+                    val escapedArrows = ArrayList<Arrow>()
+                    val escapedHeadSet = HashSet<GridPos>()
 
-        // 3. Arrows in motion.
-        for (f in flights.values) {
-            val p = f.progress.value
-            val s = if (f.escape) f.reach * p else f.reach * sin(PI.toFloat() * p)
-            val length = (f.arrow.body.size - 1).toFloat()
-            val pts = stretch(f.track, s - TAIL, s + length).map(geo::px)
-            val alpha = if (f.escape && p > 0.6f) (1f - (p - 0.6f) / 0.4f).coerceIn(0f, 1f) else 1f
-            drawLineArrow(pts, f.arrow.direction, bodyStroke, if (f.escape) arrowStyle.tipTint else AccentError, alpha, null)
-        }
+                    for (a in board.arrows.values) {
+                        if (a.state == ArrowState.ESCAPED) {
+                            escapedArrows.add(a)
+                            escapedHeadSet.add(a.head)
+                        } else {
+                            val lp = Path()
+                            val hp = Path()
+                            BoardGeometry.buildRestArrowPaths(a, cell, ox, oy, bodyStroke, lp, hp)
+                            val cap = CachedArrowPaths(a, lp, hp)
+                            cachedArrows.add(cap)
+                            cachedById[a.id] = cap
+                        }
+                    }
 
-        // 4. Blooms where arrows left.
-        for (b in blooms) {
-            val t = (b.life / b.maxLife).coerceIn(0f, 1f)
-            val grow = 1f - (1f - t) * (1f - t)
-            val alpha = (1f - t) * 0.85f
-            val c = geo.px(b.at)
-            val reach = cell * 0.75f * grow
-            val w = cell * 0.24f
-            val h = cell * 0.42f
-            for (k in 0 until b.petals) {
-                val deg = k * (360f / b.petals) + grow * 40f
-                rotate(deg, pivot = c) {
-                    drawOval(palette.petals[k % palette.petals.size].copy(alpha = alpha), Offset(c.x - w / 2f, c.y - reach - h / 2f), Size(w, h))
-                }
-            }
-            drawCircle(Color.White.copy(alpha = alpha), cell * 0.12f, c)
+                    val scratchFlightLine = Path()
+                    val scratchFlightHead = Path()
+                    val scratchRay = Path()
+                    val scratchChevron = Path()
+                    val scratchTrace = Path()
+
+                    val arrowInk = if (arrowStyle == ArrowStyles.INK) palette.ink else arrowStyle.strokeColor
+                    val headInk = if (arrowStyle == ArrowStyles.INK) palette.ink else arrowStyle.tipTint
+
+                    onDrawBehind {
+                        @Suppress("UNUSED_EXPRESSION") burstFrame
+
+                        // Suppress dots along active sightline or active blocked traces (S3 §3.1).
+                        val pressedCap = pressedArrowId?.let { cachedById[it] }
+                        val quietCells: Set<GridPos> = when {
+                            pressedCap != null && !flights.containsKey(pressedCap.arrow.id) -> {
+                                val base = BoardGeometry.sightlineCells(
+                                    pressedCap.arrow.head,
+                                    pressedCap.arrow.direction,
+                                    board.cols,
+                                    board.rows,
+                                )
+                                if (blockedVisuals.isEmpty()) base
+                                else HashSet<GridPos>(base).apply {
+                                    blockedVisuals.values.forEach { addAll(it.quietCells) }
+                                }
+                            }
+                            blockedVisuals.isNotEmpty() -> {
+                                HashSet<GridPos>().apply {
+                                    blockedVisuals.values.forEach { addAll(it.quietCells) }
+                                }
+                            }
+                            else -> emptySet()
+                        }
+
+                        withTransform({
+                            translate(effectiveZoom.offset.x, effectiveZoom.offset.y)
+                            scale(effectiveZoom.scale, effectiveZoom.scale, pivot = Offset.Zero)
+                        }) {
+                            // 1. Grid (single batched path) + empty-cell dots.
+                            if (gridPath != null) {
+                                drawPath(gridPath, GridLine, style = Stroke(gridStrokePx))
+                            }
+                            drawDots(
+                                board = board,
+                                cellPx = cell,
+                                ox = ox,
+                                oy = oy,
+                                dotRadiusPx = dotRadius,
+                                escapedHeads = escapedHeadSet,
+                                quietCells = quietCells,
+                                alpha = dotsAlpha.value,
+                            )
+
+                            // 2. Neutral sightline UNDER arrows & blooms, ABOVE dots (S3 §3.4).
+                            if (pressedCap != null && !flights.containsKey(pressedCap.arrow.id)) {
+                                drawSightline(
+                                    arrow = pressedCap.arrow,
+                                    cellPx = cell,
+                                    ox = ox,
+                                    oy = oy,
+                                    cols = board.cols,
+                                    rows = board.rows,
+                                    bodyStrokePx = bodyStroke,
+                                    accent = palette.accent,
+                                    rayPath = scratchRay,
+                                    chevronPath = scratchChevron,
+                                    dotEffect = sightlineDash,
+                                )
+                            }
+
+                            // 3. Persistent blooms on escaped head cells.
+                            for (ea in escapedArrows) {
+                                val sc = bloomScales[ea.id]?.value ?: 1f
+                                val al = bloomAlphas[ea.id]?.value ?: 1f
+                                drawBloom(
+                                    cx = ox + (ea.head.col + 0.5f) * cell,
+                                    cy = oy + (ea.head.row + 0.5f) * cell,
+                                    cellPx = cell,
+                                    baseRadiusPx = bloomRadPx,
+                                    col = ea.head.col,
+                                    row = ea.head.row,
+                                    resources = resources,
+                                    scale = sc,
+                                    alpha = al,
+                                )
+                            }
+
+                            // 4. Resting arrows (0 allocation via cached paths).
+                            for (cap in cachedArrows) {
+                                val a = cap.arrow
+                                if (flights.containsKey(a.id) || blockedVisuals.containsKey(a.id)) continue
+                                if (pressedCap === cap) continue
+                                if (a.id == hintArrowId || a.id == guidedArrowId) {
+                                    drawHint(
+                                        linePath = cap.linePath,
+                                        headPath = cap.headPath,
+                                        arrow = a,
+                                        cellPx = cell,
+                                        ox = ox,
+                                        oy = oy,
+                                        bodyStrokePx = bodyStroke,
+                                        accent = palette.accent,
+                                        pulseScale = hintPulseScale,
+                                        pulseAlpha = hintPulseAlpha,
+                                    )
+                                } else {
+                                    val lineCol = when {
+                                        a.state == ArrowState.BLOCKED -> AccentError
+                                        a.id == flashId -> lerp(arrowInk, AccentError, flash.value)
+                                        else -> arrowInk
+                                    }
+                                    val headCol = when {
+                                        a.state == ArrowState.BLOCKED -> AccentError
+                                        a.id == flashId -> lerp(headInk, AccentError, flash.value)
+                                        else -> headInk
+                                    }
+                                    drawArrowRest(cap.linePath, cap.headPath, bodyStroke, lineCol, headCol)
+                                }
+                            }
+
+                            // 5. Pressed arrow (above resting arrows with lift shadow & halo).
+                            if (pressedCap != null && !flights.containsKey(pressedCap.arrow.id)) {
+                                val ha = pressedCap.arrow.head
+                                drawArrowPressed(
+                                    linePath = pressedCap.linePath,
+                                    headPath = pressedCap.headPath,
+                                    headCenter = Offset(ox + (ha.col + 0.5f) * cell, oy + (ha.row + 0.5f) * cell),
+                                    cellPx = cell,
+                                    bodyStrokePx = bodyStroke,
+                                    accent = palette.accent,
+                                    reduceMotion = reduceMotion,
+                                )
+                            }
+
+                            // 6. Blocked trace + half starburst after bump.
+                            for (bv in blockedVisuals.values) {
+                                val cap = cachedById[bv.arrow.id] ?: continue
+                                val ha = bv.arrow.head
+                                drawBlockedTrace(
+                                    linePath = cap.linePath,
+                                    headPath = cap.headPath,
+                                    headCenter = Offset(ox + (ha.col + 0.5f) * cell, oy + (ha.row + 0.5f) * cell),
+                                    blockerCell = bv.blockerCell,
+                                    dir = bv.arrow.direction,
+                                    cellPx = cell,
+                                    ox = ox,
+                                    oy = oy,
+                                    bodyStrokePx = bodyStroke,
+                                    fadeAlpha = bv.fadeAlpha.value,
+                                    reduceMotion = reduceMotion,
+                                    tracePath = scratchTrace,
+                                    dashEffect = blockedDash,
+                                )
+                            }
+
+                            // 7. Moving / escaping arrows (reuse single scratch paths).
+                            for (f in flights.values) {
+                                val p = f.progress.value
+                                val s = if (f.escape) f.reach * p else f.reach * sin(PI.toFloat() * p)
+                                val length = (f.arrow.body.size - 1).toFloat()
+                                BoardGeometry.buildTrackArrowPaths(
+                                    trackGridX = f.trackX,
+                                    trackGridY = f.trackY,
+                                    trackLen = f.trackLen,
+                                    fromS = s - BoardGeometry.TAIL,
+                                    toS = s + length,
+                                    dir = f.arrow.direction,
+                                    cellPx = cell,
+                                    ox = ox,
+                                    oy = oy,
+                                    bodyStrokePx = bodyStroke,
+                                    lineOut = scratchFlightLine,
+                                    headOut = scratchFlightHead,
+                                )
+                                val alpha = if (f.escape) {
+                                    if (reduceMotion) f.fadeAlpha.value
+                                    else if (p > 0.6f) (1f - (p - 0.6f) / 0.4f).coerceIn(0f, 1f) else 1f
+                                } else 1f
+                                val col = if (f.escape) arrowStyle.tipTint else AccentError
+                                drawArrowRest(scratchFlightLine, scratchFlightHead, bodyStroke, col, col, alpha)
+                            }
+
+                            // 8. Escape ripples.
+                            for (r in ripples.values) {
+                                drawRipple(
+                                    center = Offset(ox + (r.at.col + 0.5f) * cell, oy + (r.at.row + 0.5f) * cell),
+                                    cellPx = cell,
+                                    progress = r.progress.value,
+                                    accent = palette.accent,
+                                )
+                            }
+
+                            // 9. Petal puffs (garden petals).
+                            for (b in petalBursts) {
+                                val t = (b.life / b.maxLife).coerceIn(0f, 1f)
+                                val grow = 1f - (1f - t) * (1f - t)
+                                val alpha = (1f - t) * 0.85f
+                                val c = Offset(ox + b.atCol * cell, oy + b.atRow * cell)
+                                val reach = cell * 0.75f * grow
+                                val w = cell * 0.24f
+                                val h = cell * 0.42f
+                                for (k in 0 until b.petals) {
+                                    val deg = k * (360f / b.petals) + grow * 40f
+                                    rotate(deg, pivot = c) {
+                                        drawOval(
+                                            color = palette.petals[k % palette.petals.size].copy(alpha = alpha),
+                                            topLeft = Offset(c.x - w / 2f, c.y - reach - h / 2f),
+                                            size = androidx.compose.ui.geometry.Size(w, h),
+                                        )
+                                    }
+                                }
+                                drawCircle(Color.White.copy(alpha = alpha), cell * 0.12f, c)
+                            }
+
+                            // 10. Optional Day-0 Hero tap marker (S4).
+                            if (tapMarker != null) {
+                                drawTapMarker(tapMarker, cell, ox, oy, palette.accent, tapMarkerScale)
+                            }
+                        }
+                    }
+                },
+        ) {}
+
+        if (showZoomPill) {
+            BoardZoomPill(
+                state = effectiveZoom,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp),
+            )
         }
     }
-}
-
-/** The arrow whose line passes closest to [g] (grid units), if within reach of a finger. */
-private fun nearestArrow(board: Board, g: Offset): Int? {
-    var best: Int? = null
-    var bestDist = 0.62f
-    for (a in board.activeArrows) {
-        val pts = a.body.map(::centre)
-        var d = dist(g, pts[0])
-        for (i in 1 until pts.size) d = min(d, distToSegment(g, pts[i - 1], pts[i]))
-        d = min(d, dist(g, pts[0] + vec(a.direction) * 0.3f))
-        if (d < bestDist) {
-            bestDist = d
-            best = a.id
-        }
-    }
-    return best
-}
-
-private fun dist(a: Offset, b: Offset): Float = (a - b).getDistance()
-
-private fun distToSegment(p: Offset, a: Offset, b: Offset): Float {
-    val ab = b - a
-    val len2 = ab.x * ab.x + ab.y * ab.y
-    if (len2 == 0f) return dist(p, a)
-    val t = (((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / len2).coerceIn(0f, 1f)
-    return dist(p, a + ab * t)
 }
 
 /**
- * One arrow: a line through [points] (pixels, tail first) and a solid head at the last point
- * pointing [dir]. Shared by the board and the decorative arrows on Home.
+ * Legacy helper retained for Home's miniature decorative board until S4 swaps it for
+ * [com.aweagle.arrowbloom.ui.board.BoardPreview] / interactive hero board.
  */
-fun DrawScope.drawLineArrow(points: List<Offset>, dir: Direction, strokeWidth: Float, color: Color, alpha: Float, glow: Color?) {
+fun DrawScope.drawLineArrow(
+    points: List<Offset>,
+    dir: Direction,
+    strokeWidth: Float,
+    color: Color,
+    alpha: Float,
+    glow: Color?,
+) {
     if (points.size < 2 || alpha <= 0f) return
     val path = Path().apply {
         moveTo(points[0].x, points[0].y)
@@ -369,9 +749,9 @@ fun DrawScope.drawLineArrow(points: List<Offset>, dir: Direction, strokeWidth: F
     val d = Offset(dir.dCol.toFloat(), dir.dRow.toFloat())
     val perp = Offset(-d.y, d.x)
     val head = points.last()
-    val tip = head + d * (HEAD_LENGTH * strokeWidth)
-    val base = head - d * (0.25f * strokeWidth)
-    val half = HEAD_HALF_WIDTH * strokeWidth
+    val tip = head + d * (BoardGeometry.HEAD_LENGTH * strokeWidth)
+    val base = head - d * (BoardGeometry.HEAD_BASE_INSET * strokeWidth)
+    val half = BoardGeometry.HEAD_HALF_WIDTH * strokeWidth
     val tri = Path().apply {
         moveTo(tip.x, tip.y)
         lineTo(base.x + perp.x * half, base.y + perp.y * half)

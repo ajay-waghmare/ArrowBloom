@@ -206,4 +206,5 @@
     <string name="notif_streak_text">Hızlı bir Günlük Çiçek bulmacası tahtanda seni bekliyor.</string>
     <string name="notif_winback_title">Bahçelerin seni özledi</string>
     <string name="notif_winback_text">Sakin bir ok tahtası çöz — yeni bulmacalar ve sandıklar bekliyor.</string>
+    <string name="a11y_zoom_reset">Yakınlaştırmayı sıfırla</string>
 </resources>
