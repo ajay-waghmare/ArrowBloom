@@ -11,14 +11,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -75,6 +81,8 @@ import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
 import com.aweagle.arrowbloom.ui.design.SoftPill
 import com.aweagle.arrowbloom.ui.design.gardenScreenGround
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.theme.GoldText
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.Palettes
@@ -110,16 +118,25 @@ fun ShopScreen(
 
     val coinsFmt = remember(state.coins) { NumberFormat.getIntegerInstance().format(state.coins) }
     val coinsA11y = res.getQuantityString(R.plurals.a11y_coins, state.coins, state.coins)
+    val wc = LocalWindowClass.current
+    val maxColWidth = if (wc.width == WidthClass.EXPANDED) 720.dp else 640.dp
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .gardenScreenGround(theme)
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp)
-            .verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = maxColWidth)
+                .fillMaxSize()
+                .then(if (wc.width == WidthClass.EXPANDED) Modifier.navigationBarsPadding() else Modifier)
+                .padding(horizontal = 20.dp)
+                .verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -356,7 +373,8 @@ fun ShopScreen(
             )
         }
 
-        Spacer(Modifier.height(92.dp))
+        Spacer(Modifier.height(if (wc.width == WidthClass.EXPANDED) 24.dp else 92.dp))
+    }
     }
 }
 

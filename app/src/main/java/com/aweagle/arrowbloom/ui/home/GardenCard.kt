@@ -42,6 +42,8 @@ import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
 import com.aweagle.arrowbloom.ui.design.PrimaryPill
 import com.aweagle.arrowbloom.ui.design.ProgressRing
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.pressable
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
@@ -134,10 +136,11 @@ fun GardenCard(state: GameUiState, vm: GameViewModel) {
 
             Spacer(Modifier.height(12.dp))
 
+            val wc = LocalWindowClass.current
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(114.dp)
+                    .height(if (wc.width == WidthClass.EXPANDED) 148.dp else 114.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Brush.verticalGradient(listOf(theme.tintTop, Color.White)))
                     .clearAndSetSemantics {}

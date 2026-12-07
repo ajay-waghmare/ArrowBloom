@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,8 @@ import com.aweagle.arrowbloom.ui.design.GhostButton
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
 import com.aweagle.arrowbloom.ui.design.PrimaryPill
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.Scrim
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
@@ -63,6 +66,9 @@ fun NotifAskSheet(
         QuestClaimRules.formatTime(h, m)
     }
 
+    val isExpanded = LocalWindowClass.current.width == WidthClass.EXPANDED
+    val sheetShape = if (isExpanded) RoundedCornerShape(32.dp) else RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -72,13 +78,15 @@ fun NotifAskSheet(
                 indication = null,
                 onClick = onNotNow,
             ),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isExpanded) Alignment.Center else Alignment.BottomCenter,
     ) {
         Surface(
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            shape = sheetShape,
             color = Color.White,
             shadowElevation = 20.dp,
             modifier = Modifier
+                .then(if (isExpanded) Modifier.padding(24.dp) else Modifier)
+                .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -89,7 +97,7 @@ fun NotifAskSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
+                    .then(if (isExpanded) Modifier else Modifier.navigationBarsPadding())
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

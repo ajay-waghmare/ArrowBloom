@@ -309,4 +309,5 @@
     <string name="revives_left">Oportunidades restantes aquí: %1$d</string>
     <string name="hint_free_badge">Gratis</string>
     <string name="tip_mercy">Tu primera pista aquí es gratis.</string>
+    <string name="tablet_level_sub">%1$d de %2$d · %3$d/%4$d★</string>
 </resources>

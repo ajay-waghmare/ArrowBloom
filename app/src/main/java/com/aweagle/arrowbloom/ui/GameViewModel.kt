@@ -294,6 +294,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var coachSeq = 0
     private val idleGlowTracker = IdleGlowTracker()
     private var idleGlowJob: Job? = null
+    private var lastWindowClassProp: String? = null
     private var heartGlowSeq = 0L
     private var praiseSeq = 0L
     private var praiseDueJob: Job? = null
@@ -1808,6 +1809,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onSystemMotionChanged(off: Boolean) {
         _uiState.update { if (it.systemReduceMotion == off) it else it.copy(systemReduceMotion = off) }
+    }
+
+    fun onWindowClassChanged(windowClassName: String) {
+        if (lastWindowClassProp == windowClassName) return
+        lastWindowClassProp = windowClassName
+        analytics.setUserProperty(Analytics.PROP_WINDOW_CLASS, windowClassName)
     }
 
     private fun logSettingChange(setting: String, enabled: Boolean) {

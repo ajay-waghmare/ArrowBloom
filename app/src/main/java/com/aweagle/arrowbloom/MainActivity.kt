@@ -2,6 +2,7 @@ package com.aweagle.arrowbloom
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -23,7 +24,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -40,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -55,6 +64,7 @@ import com.aweagle.arrowbloom.ui.LocalPressHaptic
 import com.aweagle.arrowbloom.ui.LocalReduceMotion
 import com.aweagle.arrowbloom.ui.Screen
 import com.aweagle.arrowbloom.ui.design.BloomNavBar
+import com.aweagle.arrowbloom.ui.design.BloomNavRail
 import com.aweagle.arrowbloom.ui.design.Comfort
 import com.aweagle.arrowbloom.ui.design.LocalComfort
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
@@ -63,6 +73,10 @@ import com.aweagle.arrowbloom.ui.design.bloomSpring
 import com.aweagle.arrowbloom.ui.design.effectiveReduceMotion
 import com.aweagle.arrowbloom.ui.design.theme
 import com.aweagle.arrowbloom.ui.hubs.NotifAskSheet
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.OrientationRule
+import com.aweagle.arrowbloom.ui.layout.WidthClass
+import com.aweagle.arrowbloom.ui.layout.WindowClass
 import com.aweagle.arrowbloom.ui.nav.AppNavHost
 import com.aweagle.arrowbloom.ui.nav.GlobalToastHost
 import com.aweagle.arrowbloom.ui.theme.ArrowBloomTheme
@@ -76,6 +90,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        requestedOrientation = OrientationRule.orientationFor(resources.configuration.smallestScreenWidthDp)
         vm.markAppCreated()
         handleReminderIntent(intent)
         enableEdgeToEdge(
@@ -118,18 +133,32 @@ class MainActivity : ComponentActivity() {
             }
             val gardenTheme = remember(gardenPalette) { gardenPalette.theme() }
 
+            val windowCfg = LocalConfiguration.current
+            val windowClass = remember(windowCfg.screenWidthDp, windowCfg.screenHeightDp) {
+                WindowClass.of(windowCfg.screenWidthDp, windowCfg.screenHeightDp)
+            }
+            LaunchedEffect(windowClass.analyticsName) {
+                vm.onWindowClassChanged(windowClass.analyticsName)
+            }
+
             ArrowBloomTheme {
                 CompositionLocalProvider(
                     LocalDensity provides targetDensity,
                     LocalComfort provides comfort,
                     LocalReduceMotion provides comfort.reduceMotion,
                     LocalGardenTheme provides gardenTheme,
+                    LocalWindowClass provides windowClass,
                     LocalPressHaptic provides { vm.feedback.press() },
                 ) {
                     Root(vm)
                 }
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        requestedOrientation = OrientationRule.orientationFor(newConfig.smallestScreenWidthDp)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -174,18 +203,45 @@ private fun Root(vm: GameViewModel) {
 
     val onHub = state.screen != Screen.GAME && state.screen != Screen.SETTINGS
     val questBadge = state.quests.count { it.claimable } + state.achievements.count { it.claimable }
+    val wc = LocalWindowClass.current
+    val useRail = wc.width == WidthClass.EXPANDED
 
     Box(
         Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(state.palette.bgTop, state.palette.bgBottom))),
     ) {
-        AppNavHost(
-            state = state,
-            vm = vm,
-            onRequestNotifications = requestNotifs,
-            modifier = Modifier.fillMaxSize(),
+        val navItems = listOf(
+            NavItem(Screen.HOME, Icons.Filled.Home, stringResource(R.string.nav_home)),
+            NavItem(Screen.GARDENS, Icons.Filled.Explore, stringResource(R.string.nav_gardens)),
+            NavItem(Screen.CALENDAR, Icons.Filled.CalendarMonth, stringResource(R.string.nav_calendar)),
+            NavItem(Screen.QUESTS, Icons.Filled.EmojiEvents, stringResource(R.string.nav_quests), badgeCount = questBadge),
+            NavItem(Screen.SHOP, Icons.Filled.Storefront, stringResource(R.string.nav_shop)),
         )
+        Row(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = useRail && onHub && state.reveal.tabs,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(120)),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
+            ) {
+                BloomNavRail(
+                    items = navItems,
+                    selected = state.screen,
+                    onSelect = vm::selectTab,
+                )
+            }
+            AppNavHost(
+                state = state,
+                vm = vm,
+                onRequestNotifications = requestNotifs,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+        }
         val reduceMotion = LocalComfort.current.reduceMotion
         val animateFirstReveal = state.reveal.tabs && !state.tabsRevealedSeen && !reduceMotion
         LaunchedEffect(onHub, state.reveal.tabs, state.tabsRevealedSeen) {
@@ -194,15 +250,8 @@ private fun Root(vm: GameViewModel) {
                 vm.markRevealStageSeen("tabs")
             }
         }
-        val navItems = listOf(
-            NavItem(Screen.HOME, Icons.Filled.Home, stringResource(R.string.nav_home)),
-            NavItem(Screen.GARDENS, Icons.Filled.Explore, stringResource(R.string.nav_gardens)),
-            NavItem(Screen.CALENDAR, Icons.Filled.CalendarMonth, stringResource(R.string.nav_calendar)),
-            NavItem(Screen.QUESTS, Icons.Filled.EmojiEvents, stringResource(R.string.nav_quests), badgeCount = questBadge),
-            NavItem(Screen.SHOP, Icons.Filled.Storefront, stringResource(R.string.nav_shop)),
-        )
         AnimatedVisibility(
-            visible = onHub && state.reveal.tabs,
+            visible = !useRail && onHub && state.reveal.tabs,
             enter = when {
                 reduceMotion -> EnterTransition.None
                 animateFirstReveal -> slideInVertically(

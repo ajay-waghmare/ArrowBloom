@@ -305,4 +305,5 @@
     <string name="revives_left">Verbleibende Versuche hier: %1$d</string>
     <string name="hint_free_badge">Gratis</string>
     <string name="tip_mercy">Dein erster Hinweis hier ist gratis.</string>
+    <string name="tablet_level_sub">%1$d von %2$d · %3$d/%4$d★</string>
 </resources>

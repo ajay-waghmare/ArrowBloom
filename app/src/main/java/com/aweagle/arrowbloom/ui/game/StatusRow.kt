@@ -9,8 +9,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -37,6 +39,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aweagle.arrowbloom.BuildConfig
@@ -103,21 +107,10 @@ fun StatusRow(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.CenterStart,
         ) {
-            val arrowsDesc = res.getQuantityString(R.plurals.arrows_left, state.remainingArrows, state.remainingArrows)
-            BloomChip(
-                style = ChipStyle.Normal,
-                leading = {
-                    Icon(
-                        imageVector = Icons.Filled.NorthEast,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                text = state.remainingArrows.toString(),
-                modifier = Modifier
-                    .clearAndSetSemantics { contentDescription = arrowsDesc }
-                    .statusDebugLongPress(onDebugAutoTap),
+            ArrowsLeftChip(
+                remainingArrows = state.remainingArrows,
+                accent = accent,
+                onDebugAutoTap = onDebugAutoTap,
             )
         }
 
@@ -140,60 +133,190 @@ fun StatusRow(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.CenterEnd,
         ) {
-            if (state.tutorial) {
-                BloomChip(
-                    style = ChipStyle.Normal,
-                    text = stringResource(R.string.difficulty_easy),
-                )
-            } else {
-                val hot = state.combo > 0
-                val chipDesc = stringResource(R.string.a11y_chain, state.combo)
-                val fullLabel = if (compactChain) "×${state.combo}" else stringResource(R.string.combo_chip, state.combo)
-                BloomChip(
-                    style = if (hot) ChipStyle.Hot else ChipStyle.Muted,
-                    leading = {
-                        MiniFlower(
-                            size = 16.dp,
-                            petal = if (hot) Color.White else Color(0xFF9BA5B8),
-                            core = if (hot) PetalGold else Color(0xFFD5DAE4),
-                        )
-                    },
-                    text = fullLabel,
-                    popTrigger = popTrigger,
-                    modifier = Modifier.clearAndSetSemantics { contentDescription = chipDesc },
-                ) { fgColor ->
-                    if (hot && !comfort.reduceMotion) {
-                        AnimatedContent(
-                            targetState = fullLabel,
-                            transitionSpec = {
-                                ContentTransform(
-                                    targetContentEnter = slideInVertically(tween(160)) { it / 2 } + fadeIn(tween(160)),
-                                    initialContentExit = slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(120)),
-                                )
-                            },
-                            label = "chainRoll",
-                        ) { labelText ->
-                            Text(
-                                text = labelText,
-                                color = fgColor,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = fullLabel,
-                            color = fgColor,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                        )
-                    }
-                }
+            ChainStatusChip(
+                state = state,
+                compactChain = compactChain,
+                reduceMotion = comfort.reduceMotion,
+                popTrigger = popTrigger,
+            )
+        }
+    }
+}
+
+@Composable
+fun StatusRowLeftAligned(
+    state: GameUiState,
+    onDebugAutoTap: () -> Unit,
+    onDebugWrongTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = LocalGardenTheme.current.accent
+    val comfort = LocalComfort.current
+    val compactChain = comfort.largerText || LocalDensity.current.fontScale >= 1.3f
+
+    var breakIdx by remember(state.boardSeq) { mutableIntStateOf(-1) }
+    var lastBreakSeq by remember(state.boardSeq) { mutableLongStateOf(-1L) }
+    var lastHearts by remember(state.boardSeq) { mutableIntStateOf(state.heartsLeft) }
+    LaunchedEffect(state.blockedEvent?.seq, state.heartsLeft) {
+        val seq = state.blockedEvent?.seq
+        if (seq != null && seq != lastBreakSeq && state.heartsLeft < lastHearts) {
+            lastBreakSeq = seq
+            breakIdx = state.heartsLeft
+        } else if (state.heartsLeft > lastHearts) {
+            breakIdx = -1
+        }
+        lastHearts = state.heartsLeft
+    }
+
+    var popTrigger by remember(state.boardSeq) { mutableIntStateOf(0) }
+    var prevCombo by remember(state.boardSeq) { mutableIntStateOf(0) }
+    LaunchedEffect(state.combo, comfort.reduceMotion) {
+        val increased = state.combo > prevCombo
+        prevCombo = state.combo
+        if (increased && state.combo > 0 && !comfort.reduceMotion) {
+            popTrigger++
+            if (state.combo in PRAISE_CHAIN_TIERS) {
+                delay(200L)
+                popTrigger++
             }
+        }
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HeartsRow(
+            full = state.heartsLeft,
+            of = state.maxHeartsThisRun.coerceIn(3, 5),
+            size = 40.dp,
+            breakingIndex = breakIdx,
+            glowFrom = state.heartGlow?.from ?: -1,
+            glowSeq = state.heartGlow?.seq ?: 0L,
+            modifier = Modifier.statusDebugLongPress(onDebugWrongTap),
+        )
+        ArrowsLeftChip(
+            remainingArrows = state.remainingArrows,
+            accent = accent,
+            onDebugAutoTap = onDebugAutoTap,
+            minHeight = 48.dp,
+            iconSize = 22.dp,
+            fontSize = 18.sp,
+        )
+        ChainStatusChip(
+            state = state,
+            compactChain = compactChain,
+            reduceMotion = comfort.reduceMotion,
+            popTrigger = popTrigger,
+            minHeight = 48.dp,
+            fontSize = 18.sp,
+        )
+    }
+}
+
+@Composable
+private fun ArrowsLeftChip(
+    remainingArrows: Int,
+    accent: Color,
+    onDebugAutoTap: () -> Unit,
+    minHeight: Dp = 40.dp,
+    iconSize: Dp = 20.dp,
+    fontSize: TextUnit = 16.sp,
+) {
+    val res = LocalContext.current.resources
+    val arrowsDesc = res.getQuantityString(R.plurals.arrows_left, remainingArrows, remainingArrows)
+    BloomChip(
+        style = ChipStyle.Normal,
+        leading = {
+            Icon(
+                imageVector = Icons.Filled.NorthEast,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(iconSize),
+            )
+        },
+        text = remainingArrows.toString(),
+        modifier = Modifier
+            .defaultMinSize(minHeight = minHeight)
+            .clearAndSetSemantics { contentDescription = arrowsDesc }
+            .statusDebugLongPress(onDebugAutoTap),
+    ) { fgColor ->
+        Text(
+            text = remainingArrows.toString(),
+            color = fgColor,
+            fontSize = fontSize,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+@Composable
+private fun ChainStatusChip(
+    state: GameUiState,
+    compactChain: Boolean,
+    reduceMotion: Boolean,
+    popTrigger: Int,
+    minHeight: Dp = 40.dp,
+    fontSize: TextUnit = 16.sp,
+) {
+    if (state.tutorial) {
+        BloomChip(
+            style = ChipStyle.Normal,
+            text = stringResource(R.string.difficulty_easy),
+            modifier = Modifier.defaultMinSize(minHeight = minHeight),
+        )
+        return
+    }
+    val hot = state.combo > 0
+    val chipDesc = stringResource(R.string.a11y_chain, state.combo)
+    val fullLabel = if (compactChain) "×${state.combo}" else stringResource(R.string.combo_chip, state.combo)
+    BloomChip(
+        style = if (hot) ChipStyle.Hot else ChipStyle.Muted,
+        leading = {
+            MiniFlower(
+                size = 16.dp,
+                petal = if (hot) Color.White else Color(0xFF9BA5B8),
+                core = if (hot) PetalGold else Color(0xFFD5DAE4),
+            )
+        },
+        text = fullLabel,
+        popTrigger = popTrigger,
+        modifier = Modifier
+            .defaultMinSize(minHeight = minHeight)
+            .clearAndSetSemantics { contentDescription = chipDesc },
+    ) { fgColor ->
+        if (hot && !reduceMotion) {
+            AnimatedContent(
+                targetState = fullLabel,
+                transitionSpec = {
+                    ContentTransform(
+                        targetContentEnter = slideInVertically(tween(160)) { it / 2 } + fadeIn(tween(160)),
+                        initialContentExit = slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(120)),
+                    )
+                },
+                label = "chainRoll",
+            ) { labelText ->
+                Text(
+                    text = labelText,
+                    color = fgColor,
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                )
+            }
+        } else {
+            Text(
+                text = fullLabel,
+                color = fgColor,
+                fontSize = fontSize,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
         }
     }
 }

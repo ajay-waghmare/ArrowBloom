@@ -297,4 +297,5 @@
     <string name="revives_left">이 보드 남은 부활 횟수: %1$d</string>
     <string name="hint_free_badge">무료</string>
     <string name="tip_mercy">여기 첫 힌트는 무료입니다.</string>
+    <string name="tablet_level_sub">%1$d/%2$d · %3$d/%4$d★</string>
 </resources>

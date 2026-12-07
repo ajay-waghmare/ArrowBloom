@@ -12,13 +12,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -77,6 +83,8 @@ import com.aweagle.arrowbloom.ui.design.PrimaryPill
 import com.aweagle.arrowbloom.ui.design.bloomTouchTarget
 import com.aweagle.arrowbloom.ui.design.gardenScreenGround
 import com.aweagle.arrowbloom.ui.design.theme
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.pressable
 import com.aweagle.arrowbloom.ui.theme.DotColor
 import com.aweagle.arrowbloom.ui.theme.Ink
@@ -126,17 +134,27 @@ fun GardensScreen(
 
     val clearedFmt = remember(state.highestCleared) { NumberFormat.getIntegerInstance().format(state.highestCleared) }
     val totalFmt = remember { NumberFormat.getIntegerInstance().format(Gardens.CAMPAIGN_LEVELS) }
+    val wc = LocalWindowClass.current
+    val maxColWidth = if (wc.width == WidthClass.EXPANDED) 720.dp else 640.dp
+    val bottomPad = if (wc.width == WidthClass.EXPANDED) 36.dp else 100.dp
 
-    LazyColumn(
-        state = listState,
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .gardenScreenGround(theme)
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 10.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .widthIn(max = maxColWidth)
+                .fillMaxSize()
+                .then(if (wc.width == WidthClass.EXPANDED) Modifier.navigationBarsPadding() else Modifier)
+                .padding(horizontal = 20.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = bottomPad),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
         item(key = "header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -373,6 +391,7 @@ fun GardensScreen(
                 }
             }
         }
+    }
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -60,6 +61,8 @@ import com.aweagle.arrowbloom.ui.design.ProgressRing
 import com.aweagle.arrowbloom.ui.design.SoftPill
 import com.aweagle.arrowbloom.ui.design.WordArt
 import com.aweagle.arrowbloom.ui.design.bloomSpring
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.theme.HeartRed
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
@@ -107,6 +110,7 @@ fun FailSheetOverlay(
     )
     val canAffordCoins = FailSheetRules.canAffordCoinRevive(state.coins)
 
+    val isExpanded = LocalWindowClass.current.width == WidthClass.EXPANDED
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -116,16 +120,16 @@ fun FailSheetOverlay(
                 indication = null,
                 onClick = {},
             ),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isExpanded) Alignment.Center else Alignment.BottomCenter,
     ) {
         Box(
             modifier = Modifier
+                .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .then(if (isExpanded) Modifier.padding(24.dp) else Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp))
                 .graphicsLayer {
                     alpha = appear.value.coerceIn(0f, 1f)
-                    if (!reduceMotion) {
+                    if (!reduceMotion && !isExpanded) {
                         translationY = 64.dp.toPx() * (1f - appear.value)
                     }
                 },

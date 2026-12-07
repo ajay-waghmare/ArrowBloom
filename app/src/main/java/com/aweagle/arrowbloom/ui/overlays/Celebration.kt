@@ -3,6 +3,7 @@ package com.aweagle.arrowbloom.ui.overlays
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Resources
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -19,16 +20,20 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -79,7 +84,6 @@ import androidx.core.view.WindowCompat
 import com.aweagle.arrowbloom.BuildConfig
 import com.aweagle.arrowbloom.R
 import com.aweagle.arrowbloom.data.RunMode
-import com.aweagle.arrowbloom.engine.Gardens
 import com.aweagle.arrowbloom.engine.Scoring
 import com.aweagle.arrowbloom.engagement.PraiseDirector
 import com.aweagle.arrowbloom.ui.GameUiState
@@ -89,16 +93,19 @@ import com.aweagle.arrowbloom.ui.Screen
 import com.aweagle.arrowbloom.ui.board.ClearedGardenBoard
 import com.aweagle.arrowbloom.ui.design.BloomProgressBar
 import com.aweagle.arrowbloom.ui.design.CelebrationBackground
+import com.aweagle.arrowbloom.ui.design.ChestIcon
+import com.aweagle.arrowbloom.ui.design.GardenTheme
 import com.aweagle.arrowbloom.ui.design.LocalComfort
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
 import com.aweagle.arrowbloom.ui.design.OutlineOnColour
 import com.aweagle.arrowbloom.ui.design.PetalSprinkle
 import com.aweagle.arrowbloom.ui.design.StarArc
-import com.aweagle.arrowbloom.ui.design.ChestIcon
 import com.aweagle.arrowbloom.ui.design.TextAction
 import com.aweagle.arrowbloom.ui.design.WhitePill
 import com.aweagle.arrowbloom.ui.design.WordArt
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.shareText
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
@@ -174,6 +181,8 @@ fun CelebrationOverlay(
 ) {
     val theme = LocalGardenTheme.current
     val reduceMotion = LocalComfort.current.reduceMotion
+    val wc = LocalWindowClass.current
+    val twoColWide = wc.width == WidthClass.EXPANDED && wc.landscape
     val context = LocalContext.current
     val res = context.resources
     val scope = rememberCoroutineScope()
@@ -309,9 +318,7 @@ fun CelebrationOverlay(
     val skipOnTap = {
         if (!skipped && interactive) {
             skipped = true
-            scope.launch {
-                timelineMs.snapTo(TIMELINE_END_MS)
-            }
+            scope.launch { timelineMs.snapTo(TIMELINE_END_MS) }
             vm.logCelebrationAction("skip", elapsedMs())
         }
     }
@@ -330,6 +337,7 @@ fun CelebrationOverlay(
                     Modifier
                 },
             ),
+        contentAlignment = Alignment.Center,
     ) {
         val center = DpOffset(maxWidth / 2f, (maxHeight * 0.423f).coerceAtMost(330.dp))
 
@@ -352,421 +360,562 @@ fun CelebrationOverlay(
             )
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val chipLabel = if (outcome.mode == RunMode.DAILY) {
-                stringResource(R.string.daily_number, outcome.dailyNumber)
-            } else {
-                stringResource(R.string.cel_chip_level, stringResource(outcome.gardenNameRes), outcome.level)
+        val checkParts = remember(outcome.checks) {
+            outcome.checks.map { kind ->
+                when (kind) {
+                    CheckKind.FIRST_BLOOM -> R.string.check_first_bloom
+                    CheckKind.NO_HEARTS_LOST -> R.string.no_hearts_lost
+                    CheckKind.NO_HINTS -> R.string.check_no_hints
+                }
             }
-            Box(
+        }
+
+        if (twoColWide) {
+            Row(
                 modifier = Modifier
-                    .graphicsLayer {
-                        alpha = chipProgress
-                        translationY = (-8.dp.toPx()) * (1f - chipProgress)
-                    }
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF081C5C).copy(alpha = 0.20f))
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
+                    .widthIn(max = 980.dp)
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 32.dp, vertical = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(40.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = chipLabel,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = TextStyle(shadow = CelebrationTextShadow),
-                )
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            Box(contentAlignment = Alignment.TopCenter) {
-                PetalSprinkle(trigger = sprinkleTrigger)
-                if (outcome.praiseText.isNotEmpty() && wordVisible) {
-                    WordArt(
-                        text = outcome.praiseText,
-                        maxSize = 58.dp,
-                        announce = true,
-                        animateOnEnter = !skipped,
-                    )
-                } else {
-                    Spacer(Modifier.height(58.dp))
-                }
-            }
-
-            Box(modifier = Modifier.offset(y = (-14).dp)) {
-                StarArc(
-                    filled = outcome.stars,
-                    landed = starArcLanded,
-                    scale = 0.8f,
-                )
-            }
-
-            val checkParts = remember(outcome.checks) {
-                outcome.checks.map { kind ->
-                    when (kind) {
-                        CheckKind.FIRST_BLOOM -> R.string.check_first_bloom
-                        CheckKind.NO_HEARTS_LOST -> R.string.no_hearts_lost
-                        CheckKind.NO_HINTS -> R.string.check_no_hints
-                    }
-                }
-            }
-            if (checkParts.isNotEmpty() || (outcome.mode == RunMode.DAILY && outcome.usedShield)) {
-                Spacer(Modifier.height(10.dp))
                 Column(
-                    modifier = Modifier.alpha(checksAlpha),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (checkParts.isNotEmpty()) {
-                        val line = checkParts.map { resId -> stringResource(resId) }.joinToString(" · ")
-                        Text(
-                            text = line,
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            style = TextStyle(shadow = CelebrationTextShadow),
-                        )
-                    }
-                    if (outcome.mode == RunMode.DAILY && outcome.usedShield) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.shield_used),
-                            color = Color.White.copy(alpha = 0.90f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            style = TextStyle(shadow = CelebrationTextShadow),
-                        )
-                    }
+                    CelebrationHeaderContent(
+                        outcome = outcome,
+                        chipProgress = chipProgress,
+                        sprinkleTrigger = sprinkleTrigger,
+                        wordVisible = wordVisible,
+                        skipped = skipped,
+                        starArcLanded = starArcLanded,
+                        checkParts = checkParts,
+                        checksAlpha = checksAlpha,
+                    )
                 }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                val maxCardHeight = maxHeight
-                val maxCardWidth = maxWidth
-                val cardShape = RoundedCornerShape(26.dp)
-                Surface(
-                    shape = cardShape,
-                    color = Color.White,
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            alpha = cardProgress
-                            translationY = 16.dp.toPx() * (1f - cardProgress)
-                        }
-                        .shadow(
-                            elevation = 16.dp,
-                            shape = cardShape,
-                            ambientColor = Color(0xFF081C3C).copy(alpha = 0.30f),
-                            spotColor = Color(0xFF081C3C).copy(alpha = 0.30f),
-                        ),
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .weight(1f, fill = false),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        val cols = state.board.cols.coerceAtLeast(1)
-                        val rows = state.board.rows.coerceAtLeast(1)
-                        val maxBoardHeight = (maxCardHeight - 134.dp).coerceIn(110.dp, 260.dp)
-                        val maxInnerW = min(276.dp, (maxCardWidth - 56.dp).coerceAtLeast(120.dp))
-                        val maxInnerH = (maxBoardHeight - 24.dp).coerceAtLeast(80.dp)
-                        val cellDp = min(36.dp, min(maxInnerW / cols, maxInnerH / rows))
-                        val panelW = cellDp * cols + 24.dp
-                        val panelH = cellDp * rows + 24.dp
-
-                        ClearedGardenBoard(
-                            board = state.board,
-                            bloomRadius = 0.36f,
-                            modifier = Modifier.size(width = panelW, height = panelH),
+                        CelebrationWhiteCard(
+                            outcome = outcome,
+                            state = state,
+                            theme = theme,
+                            res = res,
+                            cardProgress = cardProgress,
+                            displayedCoins = displayedCoins,
+                            barProgressFrac = barProgressFrac,
+                            milestonePulse = milestonePulse,
+                            maxCardHeight = maxHeight,
+                            maxCardWidth = maxWidth,
                         )
-
-                        Spacer(Modifier.height(10.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            GoldCoinGlyph(size = 30.dp)
-                            Text(
-                                text = "+$displayedCoins",
-                                color = CoinAmountBrown,
-                                fontFamily = NunitoBlack,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 30.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                            )
-                            if (outcome.isNewBest && outcome.mode == RunMode.LEVEL) {
-                                Row(
-                                    modifier = Modifier
-                                        .height(28.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(NewBestBg)
-                                        .padding(horizontal = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = null,
-                                        tint = NewBestFg,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.new_best),
-                                        color = NewBestFg,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
-                                }
-                            }
-                        }
-
-                        if (outcome.mode == RunMode.LEVEL && outcome.chestTarget != null) {
-                            val target = outcome.chestTarget
-                            val beforeFrac = outcome.chestBefore.toFloat() / target.toFloat()
-                            val afterFrac = outcome.chestAfter.toFloat() / target.toFloat()
-                            val barFrac = (beforeFrac + (afterFrac - beforeFrac) * barProgressFrac).coerceIn(0f, 1f)
-                            val remaining = (target - outcome.chestAfter).coerceAtLeast(0)
-                            val ready = outcome.chestAfter >= target
-                            val gardenTitle = stringResource(outcome.gardenNameRes)
-                            val labelText = if (ready) {
-                                stringResource(R.string.chest_ready_garden, gardenTitle)
-                            } else {
-                                stringResource(R.string.chest_to_garden, remaining, gardenTitle)
-                            }
-
-                            Spacer(Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ChestIcon(size = 22.dp, open = ready)
-                                Text(
-                                    text = labelText,
-                                    color = Ink,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "${outcome.chestAfter}/$target★",
-                                    color = TextSecondary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            BloomProgressBar(fraction = barFrac, color = theme.accent)
-                        } else if (outcome.mode == RunMode.DAILY) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.LocalFireDepartment,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFF7A00),
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .graphicsLayer {
-                                            scaleX = milestonePulse
-                                            scaleY = milestonePulse
-                                        },
-                                )
-                                val streakLine = if (outcome.streakMilestone != null) {
-                                    stringResource(R.string.streak_milestone, outcome.streakMilestone)
-                                } else {
-                                    res.getQuantityString(R.plurals.streak_days, outcome.streak, outcome.streak)
-                                }
-                                Text(
-                                    text = streakLine,
-                                    color = Ink,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (outcome.streakMilestone == null) {
-                                    val nextM = PraiseDirector.STREAK_MILESTONES.firstOrNull { it > outcome.streak }
-                                    if (nextM != null) {
-                                        Text(
-                                            text = stringResource(R.string.streak_next_milestone, nextM),
-                                            color = TextSecondary,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
+                    Spacer(Modifier.height(16.dp))
+                    CelebrationFooterContent(
+                        outcome = outcome,
+                        state = state,
+                        vm = vm,
+                        context = context,
+                        interactive = interactive,
+                        buttonsAlpha = buttonsAlpha,
+                        baseCoins = baseCoins,
+                        elapsedMs = ::elapsedMs,
+                    )
                 }
             }
-
-            Spacer(Modifier.weight(1f).defaultMinSize(minHeight = 12.dp))
-
+        } else {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .alpha(buttonsAlpha),
+                    .widthIn(max = 480.dp)
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal))
+                    .padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                when {
-                    outcome.mode == RunMode.DAILY && !outcome.isRepair -> {
-                        WhitePill(
-                            text = stringResource(R.string.share),
-                            leading = Icons.Filled.Share,
-                            enabled = interactive,
-                            onClick = {
-                                vm.logCelebrationAction("share", elapsedMs())
-                                vm.onShared()
-                                outcome.shareText?.let { shareText(context, it) }
-                            },
-                        )
-                    }
-                    outcome.mode == RunMode.DAILY && outcome.isRepair -> {
-                        WhitePill(
-                            text = stringResource(R.string.nav_home),
-                            leading = Icons.Filled.Home,
-                            enabled = interactive,
-                            onClick = {
-                                vm.logCelebrationAction("home", elapsedMs())
-                                vm.feedback.tap()
-                                vm.goHome()
-                            },
-                        )
-                    }
-                    else -> {
-                        val nextLabel = if (outcome.firstClearEver) {
-                            stringResource(R.string.level_n, outcome.level + 1)
-                        } else {
-                            stringResource(R.string.next_level)
-                        }
-                        WhitePill(
-                            text = nextLabel,
-                            leading = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            enabled = interactive,
-                            onClick = {
-                                vm.logCelebrationAction("next", elapsedMs())
-                                vm.feedback.tap()
-                                vm.nextLevel()
-                            },
-                        )
-                    }
-                }
+                CelebrationHeaderContent(
+                    outcome = outcome,
+                    chipProgress = chipProgress,
+                    sprinkleTrigger = sprinkleTrigger,
+                    wordVisible = wordVisible,
+                    skipped = skipped,
+                    starArcLanded = starArcLanded,
+                    checkParts = checkParts,
+                    checksAlpha = checksAlpha,
+                )
 
                 Spacer(Modifier.height(12.dp))
 
-                val showX2 = X2ChipRules.shouldShow(
-                    adOffers = state.reveal.adOffers,
-                    adsEnabled = BuildConfig.ADS_ENABLED,
-                    rewardedReady = state.rewardedAvailable,
-                    coinsEarned = baseCoins,
-                    coinsDoubled = outcome.coinsDoubled,
-                )
-                Row(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .weight(1f, fill = false),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    if (showX2) {
-                        OutlineOnColour(
-                            text = stringResource(R.string.x2_coins_chip),
-                            leading = Icons.Filled.PlayCircle,
-                            enabled = interactive && !state.adBusy,
-                            onClick = {
-                                vm.logCelebrationAction("x2", elapsedMs())
-                                vm.watchAdToDoubleWinCoins()
-                            },
+                    CelebrationWhiteCard(
+                        outcome = outcome,
+                        state = state,
+                        theme = theme,
+                        res = res,
+                        cardProgress = cardProgress,
+                        displayedCoins = displayedCoins,
+                        barProgressFrac = barProgressFrac,
+                        milestonePulse = milestonePulse,
+                        maxCardHeight = maxHeight,
+                        maxCardWidth = maxWidth,
+                    )
+                }
+
+                Spacer(Modifier.weight(1f).defaultMinSize(minHeight = 12.dp))
+
+                CelebrationFooterContent(
+                    outcome = outcome,
+                    state = state,
+                    vm = vm,
+                    context = context,
+                    interactive = interactive,
+                    buttonsAlpha = buttonsAlpha,
+                    baseCoins = baseCoins,
+                    elapsedMs = ::elapsedMs,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CelebrationHeaderContent(
+    outcome: Outcome,
+    chipProgress: Float,
+    sprinkleTrigger: Long,
+    wordVisible: Boolean,
+    skipped: Boolean,
+    starArcLanded: Int,
+    checkParts: List<Int>,
+    checksAlpha: Float,
+) {
+    val chipLabel = if (outcome.mode == RunMode.DAILY) {
+        stringResource(R.string.daily_number, outcome.dailyNumber)
+    } else {
+        stringResource(R.string.cel_chip_level, stringResource(outcome.gardenNameRes), outcome.level)
+    }
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                alpha = chipProgress
+                translationY = (-8.dp.toPx()) * (1f - chipProgress)
+            }
+            .height(32.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF081C5C).copy(alpha = 0.20f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = chipLabel,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(shadow = CelebrationTextShadow),
+        )
+    }
+
+    Spacer(Modifier.height(4.dp))
+
+    Box(contentAlignment = Alignment.TopCenter) {
+        PetalSprinkle(trigger = sprinkleTrigger)
+        if (outcome.praiseText.isNotEmpty() && wordVisible) {
+            WordArt(
+                text = outcome.praiseText,
+                maxSize = 58.dp,
+                announce = true,
+                animateOnEnter = !skipped,
+            )
+        } else {
+            Spacer(Modifier.height(58.dp))
+        }
+    }
+
+    Box(modifier = Modifier.offset(y = (-14).dp)) {
+        StarArc(
+            filled = outcome.stars,
+            landed = starArcLanded,
+            scale = 0.8f,
+        )
+    }
+
+    if (checkParts.isNotEmpty() || (outcome.mode == RunMode.DAILY && outcome.usedShield)) {
+        Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier.alpha(checksAlpha),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (checkParts.isNotEmpty()) {
+                val line = checkParts.map { resId -> stringResource(resId) }.joinToString(" · ")
+                Text(
+                    text = line,
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(shadow = CelebrationTextShadow),
+                )
+            }
+            if (outcome.mode == RunMode.DAILY && outcome.usedShield) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.shield_used),
+                    color = Color.White.copy(alpha = 0.90f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(shadow = CelebrationTextShadow),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CelebrationWhiteCard(
+    outcome: Outcome,
+    state: GameUiState,
+    theme: GardenTheme,
+    res: Resources,
+    cardProgress: Float,
+    displayedCoins: Int,
+    barProgressFrac: Float,
+    milestonePulse: Float,
+    maxCardHeight: Dp,
+    maxCardWidth: Dp,
+) {
+    val cardShape = RoundedCornerShape(26.dp)
+    Surface(
+        shape = cardShape,
+        color = Color.White,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = cardProgress
+                translationY = 16.dp.toPx() * (1f - cardProgress)
+            }
+            .shadow(
+                elevation = 16.dp,
+                shape = cardShape,
+                ambientColor = Color(0xFF081C3C).copy(alpha = 0.30f),
+                spotColor = Color(0xFF081C3C).copy(alpha = 0.30f),
+            ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val cols = state.board.cols.coerceAtLeast(1)
+            val rows = state.board.rows.coerceAtLeast(1)
+            val maxBoardHeight = (maxCardHeight - 134.dp).coerceIn(110.dp, 260.dp)
+            val maxInnerW = min(276.dp, (maxCardWidth - 56.dp).coerceAtLeast(120.dp))
+            val maxInnerH = (maxBoardHeight - 24.dp).coerceAtLeast(80.dp)
+            val cellDp = min(36.dp, min(maxInnerW / cols, maxInnerH / rows))
+            val panelW = cellDp * cols + 24.dp
+            val panelH = cellDp * rows + 24.dp
+
+            ClearedGardenBoard(
+                board = state.board,
+                bloomRadius = 0.36f,
+                modifier = Modifier.size(width = panelW, height = panelH),
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GoldCoinGlyph(size = 30.dp)
+                Text(
+                    text = "+$displayedCoins",
+                    color = CoinAmountBrown,
+                    fontFamily = NunitoBlack,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 30.sp,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                )
+                if (outcome.isNewBest && outcome.mode == RunMode.LEVEL) {
+                    Row(
+                        modifier = Modifier
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(NewBestBg)
+                            .padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = NewBestFg,
+                            modifier = Modifier.size(14.dp),
                         )
-                    }
-                    if (outcome.mode == RunMode.DAILY) {
-                        TextAction(
-                            text = stringResource(R.string.nav_calendar),
-                            leading = Icons.Filled.CalendarMonth,
-                            enabled = interactive,
-                            onClick = {
-                                vm.logCelebrationAction("home", elapsedMs())
-                                vm.feedback.tap()
-                                vm.goHomeToTab(Screen.CALENDAR)
-                            },
-                        )
-                        if (outcome.isRepair) {
-                            TextAction(
-                                text = stringResource(R.string.replay),
-                                leading = Icons.Filled.Refresh,
-                                enabled = interactive,
-                                onClick = {
-                                    vm.logCelebrationAction("replay", elapsedMs())
-                                    vm.feedback.tap()
-                                    vm.replay()
-                                },
-                            )
-                        } else {
-                            TextAction(
-                                text = stringResource(R.string.nav_home),
-                                leading = Icons.Filled.Home,
-                                enabled = interactive,
-                                onClick = {
-                                    vm.logCelebrationAction("home", elapsedMs())
-                                    vm.feedback.tap()
-                                    vm.goHome()
-                                },
-                            )
-                        }
-                    } else {
-                        TextAction(
-                            text = stringResource(R.string.replay),
-                            leading = Icons.Filled.Refresh,
-                            enabled = interactive,
-                            onClick = {
-                                vm.logCelebrationAction("replay", elapsedMs())
-                                vm.feedback.tap()
-                                vm.replay()
-                            },
-                        )
-                        TextAction(
-                            text = stringResource(R.string.nav_home),
-                            leading = Icons.Filled.Home,
-                            enabled = interactive,
-                            onClick = {
-                                vm.logCelebrationAction("home", elapsedMs())
-                                vm.feedback.tap()
-                                vm.goHome()
-                            },
+                        Text(
+                            text = stringResource(R.string.new_best),
+                            color = NewBestFg,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
                 }
+            }
+
+            if (outcome.mode == RunMode.LEVEL && outcome.chestTarget != null) {
+                val target = outcome.chestTarget
+                val beforeFrac = outcome.chestBefore.toFloat() / target.toFloat()
+                val afterFrac = outcome.chestAfter.toFloat() / target.toFloat()
+                val barFrac = (beforeFrac + (afterFrac - beforeFrac) * barProgressFrac).coerceIn(0f, 1f)
+                val remaining = (target - outcome.chestAfter).coerceAtLeast(0)
+                val ready = outcome.chestAfter >= target
+                val gardenTitle = stringResource(outcome.gardenNameRes)
+                val labelText = if (ready) {
+                    stringResource(R.string.chest_ready_garden, gardenTitle)
+                } else {
+                    stringResource(R.string.chest_to_garden, remaining, gardenTitle)
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChestIcon(size = 22.dp, open = ready)
+                    Text(
+                        text = labelText,
+                        color = Ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "${outcome.chestAfter}/$target★",
+                        color = TextSecondary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                BloomProgressBar(fraction = barFrac, color = theme.accent)
+            } else if (outcome.mode == RunMode.DAILY) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = Color(0xFFFF7A00),
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer {
+                                scaleX = milestonePulse
+                                scaleY = milestonePulse
+                            },
+                    )
+                    val streakLine = if (outcome.streakMilestone != null) {
+                        stringResource(R.string.streak_milestone, outcome.streakMilestone)
+                    } else {
+                        res.getQuantityString(R.plurals.streak_days, outcome.streak, outcome.streak)
+                    }
+                    Text(
+                        text = streakLine,
+                        color = Ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (outcome.streakMilestone == null) {
+                        val nextM = PraiseDirector.STREAK_MILESTONES.firstOrNull { it > outcome.streak }
+                        if (nextM != null) {
+                            Text(
+                                text = stringResource(R.string.streak_next_milestone, nextM),
+                                color = TextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CelebrationFooterContent(
+    outcome: Outcome,
+    state: GameUiState,
+    vm: GameViewModel,
+    context: Context,
+    interactive: Boolean,
+    buttonsAlpha: Float,
+    baseCoins: Int,
+    elapsedMs: () -> Long,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(buttonsAlpha),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when {
+            outcome.mode == RunMode.DAILY && !outcome.isRepair -> {
+                WhitePill(
+                    text = stringResource(R.string.share),
+                    leading = Icons.Filled.Share,
+                    enabled = interactive,
+                    onClick = {
+                        vm.logCelebrationAction("share", elapsedMs())
+                        vm.onShared()
+                        outcome.shareText?.let { shareText(context, it) }
+                    },
+                )
+            }
+            outcome.mode == RunMode.DAILY && outcome.isRepair -> {
+                WhitePill(
+                    text = stringResource(R.string.nav_home),
+                    leading = Icons.Filled.Home,
+                    enabled = interactive,
+                    onClick = {
+                        vm.logCelebrationAction("home", elapsedMs())
+                        vm.feedback.tap()
+                        vm.goHome()
+                    },
+                )
+            }
+            else -> {
+                val nextLabel = if (outcome.firstClearEver) {
+                    stringResource(R.string.level_n, outcome.level + 1)
+                } else {
+                    stringResource(R.string.next_level)
+                }
+                WhitePill(
+                    text = nextLabel,
+                    leading = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    enabled = interactive,
+                    onClick = {
+                        vm.logCelebrationAction("next", elapsedMs())
+                        vm.feedback.tap()
+                        vm.nextLevel()
+                    },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        val showX2 = X2ChipRules.shouldShow(
+            adOffers = state.reveal.adOffers,
+            adsEnabled = BuildConfig.ADS_ENABLED,
+            rewardedReady = state.rewardedAvailable,
+            coinsEarned = baseCoins,
+            coinsDoubled = outcome.coinsDoubled,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showX2) {
+                OutlineOnColour(
+                    text = stringResource(R.string.x2_coins_chip),
+                    leading = Icons.Filled.PlayCircle,
+                    enabled = interactive && !state.adBusy,
+                    onClick = {
+                        vm.logCelebrationAction("x2", elapsedMs())
+                        vm.watchAdToDoubleWinCoins()
+                    },
+                )
+            }
+            if (outcome.mode == RunMode.DAILY) {
+                TextAction(
+                    text = stringResource(R.string.nav_calendar),
+                    leading = Icons.Filled.CalendarMonth,
+                    enabled = interactive,
+                    onClick = {
+                        vm.logCelebrationAction("home", elapsedMs())
+                        vm.feedback.tap()
+                        vm.goHomeToTab(Screen.CALENDAR)
+                    },
+                )
+                if (outcome.isRepair) {
+                    TextAction(
+                        text = stringResource(R.string.replay),
+                        leading = Icons.Filled.Refresh,
+                        enabled = interactive,
+                        onClick = {
+                            vm.logCelebrationAction("replay", elapsedMs())
+                            vm.feedback.tap()
+                            vm.replay()
+                        },
+                    )
+                } else {
+                    TextAction(
+                        text = stringResource(R.string.nav_home),
+                        leading = Icons.Filled.Home,
+                        enabled = interactive,
+                        onClick = {
+                            vm.logCelebrationAction("home", elapsedMs())
+                            vm.feedback.tap()
+                            vm.goHome()
+                        },
+                    )
+                }
+            } else {
+                TextAction(
+                    text = stringResource(R.string.replay),
+                    leading = Icons.Filled.Refresh,
+                    enabled = interactive,
+                    onClick = {
+                        vm.logCelebrationAction("replay", elapsedMs())
+                        vm.feedback.tap()
+                        vm.replay()
+                    },
+                )
+                TextAction(
+                    text = stringResource(R.string.nav_home),
+                    leading = Icons.Filled.Home,
+                    enabled = interactive,
+                    onClick = {
+                        vm.logCelebrationAction("home", elapsedMs())
+                        vm.feedback.tap()
+                        vm.goHome()
+                    },
+                )
             }
         }
     }

@@ -11,14 +11,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -62,6 +66,8 @@ import com.aweagle.arrowbloom.ui.design.PrimaryPill
 import com.aweagle.arrowbloom.ui.design.WordArt
 import com.aweagle.arrowbloom.ui.design.bloomTouchTarget
 import com.aweagle.arrowbloom.ui.design.gardenScreenGround
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.pressable
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.Palettes
@@ -75,6 +81,8 @@ import java.text.NumberFormat
 fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
     val theme = LocalGardenTheme.current
     val reduceMotion = LocalComfort.current.reduceMotion
+    val wc = LocalWindowClass.current
+    val isExpanded = wc.width == WidthClass.EXPANDED
     val hero = state.hero
     val formattedLevels = remember { NumberFormat.getIntegerInstance().format(Gardens.CAMPAIGN_LEVELS) }
     val playLevel1Label = stringResource(R.string.play_level, 1)
@@ -87,16 +95,21 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .gardenScreenGround(theme)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal)),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -178,10 +191,11 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val boardHeight = if (isExpanded) 216.dp else 166.dp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(166.dp)
+                            .height(boardHeight)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Brush.verticalGradient(listOf(theme.tintTop, Color.White)))
                             .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -213,6 +227,7 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
                                 interactive = active,
                                 showZoomPill = false,
                                 boardSeq = seq,
+                                maxCellDp = if (isExpanded) 64.dp else 46.dp,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -295,5 +310,6 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
         )
 
         Spacer(Modifier.height(28.dp))
+    }
     }
 }

@@ -60,6 +60,7 @@ interface Analytics {
         const val SETTINGS_CHANGE = "settings_change"
         const val PRAISE_SHOWN = "praise_shown"
         const val PROP_VOICE_BUCKET = "voice_bucket"
+        const val PROP_WINDOW_CLASS = "window_class"
         const val BOARD_ZOOM = "board_zoom"
         const val HERO_BOARD_TAP = "hero_board_tap"
         const val HOME_REVEAL = "home_reveal"

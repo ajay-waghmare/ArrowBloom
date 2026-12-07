@@ -34,6 +34,10 @@ fun GameDock(
     state: GameUiState,
     vm: GameViewModel,
     circleSize: Dp = 64.dp,
+    spacing: Dp = 36.dp,
+    centered: Boolean = true,
+    bottomPadding: Dp = 18.dp,
+    modifier: Modifier = Modifier,
 ) {
     val res = LocalContext.current.resources
     val reduceMotion = LocalComfort.current.reduceMotion
@@ -60,10 +64,13 @@ fun GameDock(
     }
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
+        modifier = modifier
+            .then(if (centered) Modifier.fillMaxWidth() else Modifier)
+            .padding(bottom = bottomPadding),
+        horizontalArrangement = Arrangement.spacedBy(
+            spacing,
+            if (centered) Alignment.CenterHorizontally else Alignment.Start,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RoundAction(

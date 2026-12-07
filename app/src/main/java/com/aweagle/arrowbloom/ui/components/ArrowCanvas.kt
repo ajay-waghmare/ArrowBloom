@@ -41,10 +41,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aweagle.arrowbloom.cosmetics.ArrowStyle
 import com.aweagle.arrowbloom.cosmetics.ArrowStyles
@@ -70,6 +75,7 @@ import com.aweagle.arrowbloom.ui.board.BoardPainter.drawTapMarker
 import com.aweagle.arrowbloom.ui.board.BoardRenderResources
 import com.aweagle.arrowbloom.ui.board.BoardZoomPill
 import com.aweagle.arrowbloom.ui.board.BoardZoomState
+import com.aweagle.arrowbloom.ui.board.ZoomMath
 import com.aweagle.arrowbloom.ui.board.boardTransform
 import com.aweagle.arrowbloom.ui.board.rememberBoardZoomState
 import com.aweagle.arrowbloom.ui.theme.AccentError
@@ -173,11 +179,12 @@ fun ArrowCanvas(
     onZoomOverThreshold: ((Float) -> Unit)? = null,
     onCascadeTapSkip: () -> Unit = {},
     boardSeq: Long = 0L,
+    maxCellDp: Dp = BoardGeometry.MAX_CELL_DP.dp,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val maxCellPx = with(density) { BoardGeometry.MAX_CELL_DP.dp.toPx() }
+    val maxCellPx = with(density) { maxCellDp.toPx() }
     val effectiveZoom = zoomState ?: rememberBoardZoomState(boardSeq)
 
     val flights = remember { mutableStateMapOf<Int, Flight>() }
@@ -190,12 +197,14 @@ fun ArrowCanvas(
     var flashId by remember { mutableStateOf<Int?>(null) }
     val flash = remember { Animatable(0f) }
     var pressedArrowId by remember { mutableStateOf<Int?>(null) }
+    var hoveredArrowId by remember { mutableStateOf<Int?>(null) }
     val dotsAlpha = remember { Animatable(1f) }
     var cascadeRunning by remember { mutableStateOf(false) }
 
     LaunchedEffect(boardSeq, interactive) {
         if (!interactive) {
             pressedArrowId = null
+            hoveredArrowId = null
             onArrowPressed(null)
         }
         dotsAlpha.snapTo(1f)
@@ -438,13 +447,45 @@ fun ArrowCanvas(
                     onZoomThresholdReached = onZoomOverThreshold,
                     key = board,
                 )
+                .pointerInput(board, interactive, effectiveZoom, maxCellPx) {
+                    if (!interactive) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val first = event.changes.firstOrNull() ?: continue
+                            if (first.type != PointerType.Mouse) continue
+                            when (event.type) {
+                                PointerEventType.Enter, PointerEventType.Move -> {
+                                    val boardPos = ZoomMath.screenToBoard(
+                                        first.position,
+                                        effectiveZoom.scale,
+                                        effectiveZoom.offset,
+                                    )
+                                    val (c, oxH, oyH) = BoardGeometry.boardOriginAndCell(
+                                        width = size.width.toFloat(),
+                                        height = size.height.toFloat(),
+                                        cols = board.cols,
+                                        rows = board.rows,
+                                        maxCellPx = maxCellPx,
+                                    )
+                                    hoveredArrowId = BoardGeometry.nearestArrow(
+                                        board,
+                                        (boardPos.x - oxH) / c,
+                                        (boardPos.y - oyH) / c,
+                                    )
+                                }
+                                PointerEventType.Exit -> hoveredArrowId = null
+                            }
+                        }
+                    }
+                }
                 .drawWithCache {
                     val (cell, ox, oy) = BoardGeometry.boardOriginAndCell(
                         width = size.width,
                         height = size.height,
                         cols = board.cols,
                         rows = board.rows,
-                        maxCellPx = BoardGeometry.MAX_CELL_DP.dp.toPx(),
+                        maxCellPx = maxCellPx,
                     )
                     val stroke = BoardGeometry.strokeWidthPx(cell, BoardGeometry.MAX_STROKE_DP.dp.toPx())
                     val bodyStroke = stroke * arrowStyle.strokeScale
@@ -506,6 +547,8 @@ fun ArrowCanvas(
 
                         // Suppress dots along active sightline or active blocked traces (S3 §3.1).
                         val pressedCap = pressedArrowId?.let { cachedById[it] }
+                        val hoverCap = if (pressedCap == null) hoveredArrowId?.let { cachedById[it] } else null
+                        val highlightCap = pressedCap ?: hoverCap
                         val quietCells: Set<GridPos> = when {
                             pressedCap != null && !flights.containsKey(pressedCap.arrow.id) -> {
                                 val base = BoardGeometry.sightlineCells(
@@ -584,7 +627,7 @@ fun ArrowCanvas(
                             for (cap in cachedArrows) {
                                 val a = cap.arrow
                                 if (flights.containsKey(a.id) || blockedVisuals.containsKey(a.id)) continue
-                                if (pressedCap === cap) continue
+                                if (highlightCap === cap) continue
                                 if (a.id == hintArrowId || a.id == guidedArrowId) {
                                     drawHint(
                                         linePath = cap.linePath,
@@ -613,12 +656,12 @@ fun ArrowCanvas(
                                 }
                             }
 
-                            // 5. Pressed arrow (above resting arrows with lift shadow & halo).
-                            if (pressedCap != null && !flights.containsKey(pressedCap.arrow.id)) {
-                                val ha = pressedCap.arrow.head
+                            // 5. Pressed or hovered arrow (above resting arrows with lift shadow & halo).
+                            if (highlightCap != null && !flights.containsKey(highlightCap.arrow.id)) {
+                                val ha = highlightCap.arrow.head
                                 drawArrowPressed(
-                                    linePath = pressedCap.linePath,
-                                    headPath = pressedCap.headPath,
+                                    linePath = highlightCap.linePath,
+                                    headPath = highlightCap.headPath,
                                     headCenter = Offset(ox + (ha.col + 0.5f) * cell, oy + (ha.row + 0.5f) * cell),
                                     cellPx = cell,
                                     bodyStrokePx = bodyStroke,

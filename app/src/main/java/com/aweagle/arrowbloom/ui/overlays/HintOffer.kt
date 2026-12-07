@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lightbulb
@@ -43,6 +44,8 @@ import com.aweagle.arrowbloom.ui.design.GhostButton
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.PrimaryPill
 import com.aweagle.arrowbloom.ui.design.SoftPill
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
 
@@ -54,6 +57,7 @@ fun HintOfferSheet(
     val accent = LocalGardenTheme.current.accent
     BackHandler { vm.dismissHintOfferDialog() }
 
+    val isExpanded = LocalWindowClass.current.width == WidthClass.EXPANDED
     val sheetShape = RoundedCornerShape(32.dp)
     Box(
         modifier = Modifier
@@ -64,15 +68,18 @@ fun HintOfferSheet(
                 indication = null,
                 onClick = { vm.dismissHintOfferDialog() },
             ),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isExpanded) Alignment.Center else Alignment.BottomCenter,
     ) {
         Surface(
             shape = sheetShape,
             color = Color.White,
             modifier = Modifier
+                .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .then(
+                    if (isExpanded) Modifier.padding(24.dp)
+                    else Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                )
                 .shadow(
                     elevation = 24.dp,
                     shape = sheetShape,

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,7 +20,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -315,7 +318,7 @@ fun BloomNavBar(
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalGardenTheme.current.accent
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .background(Color.White)
@@ -327,32 +330,135 @@ fun BloomNavBar(
                     strokeWidth = 1.dp.toPx(),
                 )
             }
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 640.dp)
+                .defaultMinSize(minHeight = 72.dp)
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { item ->
+                val isActive = item.screen == selected
+                val pillAlpha by animateFloatAsState(
+                    targetValue = if (isActive) 0.12f else 0f,
+                    animationSpec = bloomTween(150),
+                    label = "navPill",
+                )
+                Column(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 68.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .semantics { this.selected = isActive }
+                        .clickable(onClick = { onSelect(item.screen) })
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 60.dp, height = 32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(accent.copy(alpha = pillAlpha)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = if (isActive) accent else TextSecondary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        if (item.badgeCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 2.dp, y = (-2).dp)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .padding(1.5.dp)
+                                    .clip(CircleShape)
+                                    .background(accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = item.badgeCount.coerceAtMost(9).toString(),
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = item.label,
+                        color = if (isActive) accent else TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 80 dp vertical navigation rail used on EXPANDED widths (S8 §3.3).
+ */
+@Composable
+fun BloomNavRail(
+    items: List<NavItem>,
+    selected: Screen,
+    onSelect: (Screen) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = LocalGardenTheme.current.accent
+    Column(
+        modifier = modifier
+            .width(80.dp)
+            .fillMaxHeight()
+            .background(Color.White)
+            .drawBehind {
+                drawLine(
+                    color = Ink.copy(alpha = 0.06f),
+                    start = Offset(size.width, 0f),
+                    end = Offset(size.width, size.height),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
+            .statusBarsPadding()
             .navigationBarsPadding()
-            .defaultMinSize(minHeight = 72.dp)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = 16.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         items.forEach { item ->
             val isActive = item.screen == selected
             val pillAlpha by animateFloatAsState(
                 targetValue = if (isActive) 0.12f else 0f,
                 animationSpec = bloomTween(150),
-                label = "navPill",
+                label = "railPill",
             )
             Column(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 68.dp, minHeight = 48.dp)
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 56.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .semantics { this.selected = isActive }
                     .clickable(onClick = { onSelect(item.screen) })
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 60.dp, height = 32.dp)
+                        .size(width = 56.dp, height = 32.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(accent.copy(alpha = pillAlpha)),
                     contentAlignment = Alignment.Center,
@@ -388,10 +494,11 @@ fun BloomNavBar(
                 Text(
                     text = item.label,
                     color = if (isActive) accent else TextSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }

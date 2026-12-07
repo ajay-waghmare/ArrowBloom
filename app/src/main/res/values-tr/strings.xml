@@ -305,4 +305,5 @@
     <string name="revives_left">Bu tahtada kalan canlandırma: %1$d</string>
     <string name="hint_free_badge">Ücretsiz</string>
     <string name="tip_mercy">Buradaki ilk ipucun ücretsiz.</string>
+    <string name="tablet_level_sub">%1$d / %2$d · %3$d/%4$d★</string>
 </resources>

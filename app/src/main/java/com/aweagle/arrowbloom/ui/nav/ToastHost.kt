@@ -28,18 +28,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aweagle.arrowbloom.ui.GameUiState
 import com.aweagle.arrowbloom.ui.GameViewModel
+import com.aweagle.arrowbloom.ui.Screen
 import com.aweagle.arrowbloom.ui.design.LocalComfort
+import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
+import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.theme.Ink
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * Single global toast overlay drawn last over every screen, including Settings (S5 §3.2).
+ * Single global toast overlay drawn last over every screen, including Settings (S5 §3.2, S8 §3.3).
  */
 @Composable
 fun GlobalToastHost(state: GameUiState, vm: GameViewModel) {
     val reduceMotion = LocalComfort.current.reduceMotion
-    val offset = toastOffsetFor(state.screen, tabsShown = state.reveal.tabs)
+    val wc = LocalWindowClass.current
+    val onRail = wc.width == WidthClass.EXPANDED && state.screen != Screen.GAME && state.screen != Screen.SETTINGS && state.reveal.tabs
+    val offset = toastOffsetFor(state.screen, tabsShown = state.reveal.tabs && !onRail)
     val risePx = with(LocalDensity.current) { 12.dp.toPx().roundToInt() }
 
     LaunchedEffect(state.toastSeq) {
@@ -49,7 +54,12 @@ fun GlobalToastHost(state: GameUiState, vm: GameViewModel) {
         }
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (onRail) Modifier.padding(start = 80.dp) else Modifier),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
         AnimatedVisibility(
             visible = state.toast != null,
             enter = if (reduceMotion) {
@@ -67,7 +77,7 @@ fun GlobalToastHost(state: GameUiState, vm: GameViewModel) {
                 shape = RoundedCornerShape(16.dp),
                 color = Ink.copy(alpha = 0.92f),
                 modifier = Modifier
-                    .widthIn(max = 328.dp)
+                    .widthIn(max = if (wc.width == WidthClass.COMPACT) 328.dp else 420.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             ) {
                 Text(
