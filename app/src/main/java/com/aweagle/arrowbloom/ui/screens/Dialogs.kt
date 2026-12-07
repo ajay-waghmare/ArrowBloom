@@ -60,6 +60,7 @@ import com.aweagle.arrowbloom.ui.Outcome
 import com.aweagle.arrowbloom.ui.TextButton
 import com.aweagle.arrowbloom.ui.components.PrimaryButton
 import com.aweagle.arrowbloom.ui.components.SoftButton
+import com.aweagle.arrowbloom.ui.design.WordArt
 import com.aweagle.arrowbloom.ui.shareText
 import com.aweagle.arrowbloom.ui.theme.GoldText
 import com.aweagle.arrowbloom.ui.theme.HeartRed
@@ -111,6 +112,10 @@ fun OutcomeOverlay(outcome: Outcome, state: GameUiState, vm: GameViewModel) {
     val reduceMotion = LocalReduceMotion.current
     val accent = state.palette.accent
     OverlayCard(onBack = { if (outcome.mode == RunMode.LEVEL) vm.nextLevel() else vm.goHome() }) {
+        if (outcome.praiseText.isNotEmpty()) {
+            WordArt(text = outcome.praiseText, maxSize = 42.dp, announce = true)
+            Spacer(Modifier.height(6.dp))
+        }
         Text(
             stringResource(if (outcome.mode == RunMode.DAILY) R.string.daily_cleared else R.string.bloom_cleared),
             color = accent,
@@ -185,6 +190,10 @@ fun FailOverlay(state: GameUiState, vm: GameViewModel) {
     val accent = state.palette.accent
     OverlayCard(onBack = { vm.goHome() }) {
         HeartsRow(0, size = 34)
+        state.failPraise?.takeIf { it.isNotEmpty() }?.let { praise ->
+            Spacer(Modifier.height(10.dp))
+            WordArt(text = praise, maxSize = 38.dp, announce = true)
+        }
         Spacer(Modifier.height(14.dp))
         Text(stringResource(R.string.out_of_hearts), color = HeartRed, fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))

@@ -2,6 +2,7 @@ package com.aweagle.arrowbloom.ui
 
 import android.app.Activity
 import android.app.Application
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,9 @@ import com.aweagle.arrowbloom.R
 import com.aweagle.arrowbloom.achievement.AchievementState
 import com.aweagle.arrowbloom.achievement.Achievements
 import com.aweagle.arrowbloom.analytics.Analytics
+import com.aweagle.arrowbloom.audio.Feedback
+import com.aweagle.arrowbloom.audio.MusicEngine
+import com.aweagle.arrowbloom.audio.VoicePlayer
 import com.aweagle.arrowbloom.cosmetics.ArrowStyle
 import com.aweagle.arrowbloom.cosmetics.ArrowStyles
 import com.aweagle.arrowbloom.daily.DailyBloom
@@ -19,13 +23,17 @@ import com.aweagle.arrowbloom.data.RunCodec
 import com.aweagle.arrowbloom.data.RunMode
 import com.aweagle.arrowbloom.data.SavedRun
 import com.aweagle.arrowbloom.data.StreakRules
+import com.aweagle.arrowbloom.engagement.ClearContext
 import com.aweagle.arrowbloom.engagement.NotifCardRules
+import com.aweagle.arrowbloom.engagement.PraiseDirector
+import com.aweagle.arrowbloom.engagement.PraiseLine
 import com.aweagle.arrowbloom.engagement.QuestProgress
 import com.aweagle.arrowbloom.engagement.QuestType
 import com.aweagle.arrowbloom.engagement.Quests
 import com.aweagle.arrowbloom.engagement.ReviewPrompter
 import com.aweagle.arrowbloom.engagement.ReviewRules
 import com.aweagle.arrowbloom.engagement.WinBackScheduler
+import com.aweagle.arrowbloom.engagement.decideVoiceDefault
 import com.aweagle.arrowbloom.engine.Arrow
 import com.aweagle.arrowbloom.engine.ArrowState
 import com.aweagle.arrowbloom.engine.Board
@@ -37,8 +45,6 @@ import com.aweagle.arrowbloom.engine.PuzzleGenerator
 import com.aweagle.arrowbloom.engine.PuzzleStats
 import com.aweagle.arrowbloom.engine.Scoring
 import com.aweagle.arrowbloom.engine.TapResult
-import com.aweagle.arrowbloom.audio.Feedback
-import com.aweagle.arrowbloom.audio.MusicEngine
 import com.aweagle.arrowbloom.monetize.AdHost
 import com.aweagle.arrowbloom.monetize.AdMobAdHost
 import com.aweagle.arrowbloom.monetize.AdPreloadRules
@@ -70,6 +76,7 @@ enum class Screen { HOME, GARDENS, CALENDAR, QUESTS, SHOP, GAME, SETTINGS }
 
 data class EscapeEvent(val seq: Long, val arrow: Arrow, val combo: Int)
 data class BlockedEvent(val seq: Long, val arrowId: Int, val blockerId: Int, val freeSteps: Int)
+data class PraiseUi(val text: String, val seq: Long)
 
 data class Outcome(
     val mode: RunMode,
@@ -84,6 +91,8 @@ data class Outcome(
     val streak: Int = 0,
     val usedShield: Boolean = false,
     val shareText: String? = null,
+    val praiseText: String = "",
+    val praiseVoiceAtMs: Long = 0L,
 )
 
 data class GameUiState(
@@ -120,6 +129,8 @@ data class GameUiState(
     val escapeEvent: EscapeEvent? = null,
     val blockedEvent: BlockedEvent? = null,
     val outcome: Outcome? = null,
+    val praise: PraiseUi? = null,
+    val failPraise: String? = null,
     @StringRes val coachTextRes: Int? = null,
     val guidedArrowId: Int? = null,
     // economy & hub
@@ -188,6 +199,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val analytics: Analytics = Analytics.create(app)
     val music = MusicEngine()
     val feedback = Feedback(app) { prefs.hapticsOn }
+    val voicePlayer = VoicePlayer(app, music, soundOn = { prefs.soundOn }, voiceOn = { prefs.voiceOn }, scope = viewModelScope)
     val reviewPrompter = ReviewPrompter(app)
 
     private val adMobHost: AdMobAdHost = AdMobAdHost(
@@ -216,16 +228,28 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var activityRef: Activity? = null
     private var dailyArrowsCache: Pair<Long, Int>? = null
     private var prefetchedLevel: Triple<Int, Board, Difficulty>? = null
+    private val praiseDirector = PraiseDirector()
+    private var praiseSeq = 0L
+    private var praiseDueJob: Job? = null
+    private var praiseClearJob: Job? = null
+    private var clearVoiceJob: Job? = null
+    private var isUpgradeInstall = false
+    private val rcActivationListener: () -> Unit = { decideVoiceBucketIfNeeded(atPraiseMoment = false) }
 
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     init {
         val today = LocalDate.now().toEpochDay()
+        isUpgradeInstall = prefs.sessionCount > 0 ||
+            prefs.levelsCleared > 0 ||
+            (prefs.firstOpenDay in 1L until today)
         if (prefs.firstOpenDay <= 0L) prefs.firstOpenDay = today
         prefs.sessionCount += 1
         music.setMusicOn(prefs.musicOn)
         music.setSoundOn(prefs.soundOn)
+        decideVoiceBucketIfNeeded(atPraiseMoment = false)
+        if (prefs.voiceBucket.isEmpty()) AdsConfig.addActivationListener(rcActivationListener)
 
         adHost.onRewardedReadyChanged = { ready ->
             _uiState.update { it.copy(rewardedReady = ready) }
@@ -290,6 +314,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onBackground() {
         inForeground = false
         saveRun()
+        voicePlayer.stop()
         music.setPlaying(false)
         prefs.lastReminderMode = adsConfig.reminderMode()
         prefs.lastReminderVariant = adsConfig.reminderVariant()
@@ -297,7 +322,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        AdsConfig.removeActivationListener(rcActivationListener)
         saveRun()
+        voicePlayer.release()
         music.release()
         updateHost.destroy()
         super.onCleared()
@@ -443,6 +470,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         difficulty = diff
         engine = GameEngine(board, lvl)
         hintJob?.cancel()
+        praiseDueJob?.cancel()
+        praiseClearJob?.cancel()
+        clearVoiceJob?.cancel()
+        praiseDirector.onBoardStart()
         boardSeq++
         if (runMode == RunMode.LEVEL) {
             analytics.event(Analytics.LEVEL_START, mapOf("level" to lvl))
@@ -468,6 +499,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 escapeEvent = null,
                 blockedEvent = null,
                 outcome = null,
+                praise = null,
+                failPraise = null,
                 showHintOfferDialog = false,
                 coachTextRes = coach,
                 guidedArrowId = guided,
@@ -501,6 +534,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- core gameplay & multiple chances ------------------------------------------------
 
+    fun onArrowPressed(arrowId: Int) {
+        val e = engine ?: return
+        if (_uiState.value.outcome != null || _uiState.value.failed) return
+        if (e.board.getArrowById(arrowId) == null) return
+        music.pressTick()
+        feedback.tick()
+    }
+
     fun onArrowTapped(arrowId: Int) {
         val e = engine ?: return
         if (_uiState.value.outcome != null || _uiState.value.failed) return
@@ -514,8 +555,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun onEscaped(e: GameEngine, result: TapResult.Escaped) {
         seq++
         music.escapeNote(result.combo, result.arrow.head.col, e.board.cols)
+        music.petalPuff()
         music.setIntensity(result.combo / 10f)
         feedback.escape(result.combo)
+        if (!result.isLevelCompleted && PraiseDirector.chainEntryFor(result.combo) != null) {
+            music.chainSparkle()
+            feedback.tick()
+        }
+        if (result.isLevelCompleted) {
+            if (mode == RunMode.DAILY) music.bloomMotif() else music.bloomSwell()
+        }
         prefs.arrowsEscaped += 1
         if (result.combo > prefs.bestCombo) prefs.bestCombo = result.combo
         if (prefs.arrowsEscaped == 1) analytics.event(Analytics.FIRST_ESCAPE)
@@ -536,6 +585,23 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 coachTextRes = coach,
                 guidedArrowId = guided,
             )
+        }
+        val nowMs = SystemClock.elapsedRealtime()
+        val praiseLine = praiseDirector.onChain(result.combo, result.isLevelCompleted, nowMs)
+        praiseDueJob?.cancel()
+        if (praiseLine != null) {
+            emitChainOrHeroPraise(praiseLine, e.levelNumber)
+        } else if (!result.isLevelCompleted) {
+            val dueAt = praiseDirector.nextDueAtMs()
+            if (dueAt != null) {
+                val expectedSeq = boardSeq
+                praiseDueJob = viewModelScope.launch {
+                    delay((dueAt - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+                    if (boardSeq != expectedSeq || engine !== e || e.isLevelCompleted || e.isFailed) return@launch
+                    val dueLine = praiseDirector.due(SystemClock.elapsedRealtime()) ?: return@launch
+                    emitChainOrHeroPraise(dueLine, e.levelNumber)
+                }
+            }
         }
         saveRun()
         if (AdPreloadRules.shouldPreloadRewardedNearWin(
@@ -558,13 +624,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onBlocked(e: GameEngine, result: TapResult.Blocked) {
         seq++
+        praiseDueJob?.cancel()
+        praiseClearJob?.cancel()
+        praiseDirector.onBlocked()
         music.blockedThud()
+        music.heartCrack()
         music.setIntensity(0f)
         feedback.blocked()
         analytics.event(Analytics.BLOCKED_TAP, mapOf("level" to e.levelNumber))
         _uiState.update {
             gameState(it).copy(
                 blockedEvent = BlockedEvent(seq, result.arrow.id, result.blockerId, result.freeSteps),
+                praise = null,
                 coachTextRes = if (it.coachTextRes != null) R.string.coach_blocked else null,
                 hintArrowId = null,
             )
@@ -592,14 +663,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             delay(bumpDurationMs(result.freeSteps))
             e.resetBlockedState(id)
             if (engine !== e) return@launch
+            var failPraiseText: String? = null
             if (result.isFailed) {
                 analytics.event(Analytics.LEVEL_FAILED, mapOf("level" to e.levelNumber, "revives" to e.revivesUsed))
                 if (e.revivesUsed < adsConfig.maxRevivesPerBoard()) {
                     analytics.event(Analytics.REVIVE_OFFERED, mapOf("level" to e.levelNumber, "attempt" to e.revivesUsed + 1))
                 }
                 music.setIntensity(0f)
+                music.failNotes()
+                val failLine = praiseDirector.onFail(SystemClock.elapsedRealtime())
+                failPraiseText = praiseTextFor(failLine.voiceKey)
+                playPraiseAudioAndLog(failLine, e.levelNumber)
             }
-            _uiState.update { gameState(it) }
+            _uiState.update { gameState(it).copy(failPraise = failPraiseText) }
         }
     }
 
@@ -628,8 +704,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!e.revive(GameEngine.REVIVE_HEARTS)) return
         prefs.totalRevivesUsed += 1
         saveRun()
+        voicePlayer.stop()
         analytics.event(Analytics.REVIVE_USED, mapOf("level" to e.levelNumber, "source" to source, "attempt" to e.revivesUsed))
-        _uiState.update { refreshHome(gameState(it)) }
+        _uiState.update { refreshHome(gameState(it)).copy(failPraise = null) }
         toast(getApplication<Application>().getString(R.string.revived_toast))
     }
 
@@ -637,7 +714,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!e.isLevelCompleted || _uiState.value.outcome != null || engine !== e) return
         val stars = e.starsSoFar
         val level = e.levelNumber
-        music.bloomRun()
+        val prevHighest = prefs.highestCleared
+        praiseDueJob?.cancel()
+        praiseClearJob?.cancel()
+        clearVoiceJob?.cancel()
         music.setIntensity(0f)
         feedback.complete()
 
@@ -658,10 +738,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val coinsEarned = Economy.coinsForClear(level, stars, difficulty, mode == RunMode.DAILY)
         prefs.coins += coinsEarned
 
-        val outcome = if (mode == RunMode.LEVEL) {
+        var gardenComplete = false
+        var streakMilestone: Int? = null
+        val baseOutcome = if (mode == RunMode.LEVEL) {
             val newBest = prefs.recordStars(level, stars)
             if (level > prefs.highestCleared) prefs.highestCleared = level
             if (prefs.currentLevel <= level) prefs.currentLevel = level + 1
+            val garden = Gardens.forLevel(level)
+            gardenComplete = !garden.isEndless && level == garden.lastLevel && level > prevHighest
+            if (gardenComplete) music.fanfare()
             analytics.event(Analytics.LEVEL_COMPLETE, mapOf("level" to level, "stars" to stars, "blocked" to e.blockedTaps, "revives" to e.revivesUsed))
             Outcome(RunMode.LEVEL, level, stars, e.blockedTaps, e.hintsUsed, newBest, coinsEarned = coinsEarned)
         } else {
@@ -681,6 +766,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.dailyStars = stars
                 prefs.dailyBlockedTaps = e.blockedTaps
                 prefs.dailyHints = e.hintsUsed
+                if (advanced.streak in PraiseDirector.STREAK_MILESTONES) {
+                    streakMilestone = advanced.streak
+                    music.flameWhoosh()
+                    feedback.tick()
+                }
                 analytics.event(Analytics.STREAK_CLAIMED, mapOf("streak" to advanced.streak))
             } else if (isToday && stars > prefs.dailyStars) {
                 prefs.dailyStars = stars
@@ -703,8 +793,42 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 shareText = DailyBloom.shareText(number, stars, e.totalArrowsCount, e.blockedTaps, e.hintsUsed, BuildConfig.STORE_URL),
             )
         }
+
+        val nowMs = SystemClock.elapsedRealtime()
+        val scheduled = praiseDirector.onClear(
+            ClearContext(
+                stars = stars,
+                firstClearEver = wasFirstClear,
+                gardenComplete = gardenComplete,
+                dailyStreakMilestone = streakMilestone,
+                afterRevive = e.revivesUsed > 0,
+                isDaily = mode == RunMode.DAILY,
+            ),
+            nowMs = nowMs,
+        )
+        val outcome = baseOutcome.copy(
+            praiseText = praiseTextFor(scheduled.line.voiceKey),
+            praiseVoiceAtMs = scheduled.voiceAtMs,
+        )
+
         analytics.event(Analytics.GAME_OVER, mapOf("won" to 1, "level" to level, "stars" to stars))
-        _uiState.update { refreshHome(gameState(it)).copy(outcome = outcome, coachTextRes = null, guidedArrowId = null, hintArrowId = null) }
+        _uiState.update {
+            refreshHome(gameState(it)).copy(
+                outcome = outcome,
+                praise = null,
+                failPraise = null,
+                coachTextRes = null,
+                guidedArrowId = null,
+                hintArrowId = null,
+            )
+        }
+        val expectedSeq = boardSeq
+        clearVoiceJob = viewModelScope.launch {
+            val waitMs = (scheduled.voiceAtMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            if (waitMs > 0L) delay(waitMs)
+            if (boardSeq != expectedSeq || _uiState.value.outcome == null) return@launch
+            playPraiseAudioAndLog(scheduled.line, level)
+        }
         if (outcome.coinsEarned > 0) {
             maybePreloadRewarded("win_double")
         }
@@ -806,7 +930,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val h = Economy.starChestRewardHints(threshold)
         prefs.coins += c
         prefs.hintBank += h
-        feedback.complete()
+        music.chestPop()
+        feedback.tick()
         _uiState.update { refreshHome(it) }
         toast(getApplication<Application>().getString(R.string.chest_claimed, c, h))
     }
@@ -828,7 +953,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         prefs.luckyChestLastClaimMs = System.currentTimeMillis()
         prefs.coins += coins
         prefs.hintBank += hints
-        feedback.complete()
+        music.chestPop()
+        feedback.tick()
         analytics.event(Analytics.LUCKY_CHEST_CLAIMED, mapOf("coins" to coins, "hints" to hints))
         _uiState.update { refreshHome(it) }
         toast(getApplication<Application>().getString(R.string.chest_claimed, coins, hints))
@@ -1096,6 +1222,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleSound() {
         prefs.soundOn = !prefs.soundOn
         music.setSoundOn(prefs.soundOn)
+        if (!prefs.soundOn) voicePlayer.stop()
         if (inForeground) music.setPlaying(true)
         logSettingChange("sound", prefs.soundOn)
         _uiState.update { it.copy(soundOn = prefs.soundOn) }
@@ -1111,7 +1238,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleVoice() {
         prefs.voiceOn = !prefs.voiceOn
-        if (prefs.voiceOn) feedback.tap()
+        if (!prefs.voiceOn) {
+            voicePlayer.stop()
+        } else {
+            feedback.tap()
+        }
         logSettingChange("voice", prefs.voiceOn)
         _uiState.update { it.copy(voiceOn = prefs.voiceOn) }
     }
@@ -1350,8 +1481,83 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.update { gameState(it).copy(hintsRemaining = (HINTS_PER_BOARD - run.hintsUsed).coerceAtLeast(0)) }
     }
 
+    fun onHeroBoardEscape(firstEver: Boolean, level: Int = 1) {
+        val line = praiseDirector.onHeroEscape(firstEver, SystemClock.elapsedRealtime()) ?: return
+        emitChainOrHeroPraise(line, level)
+    }
+
+    private fun emitChainOrHeroPraise(line: PraiseLine, level: Int) {
+        val text = praiseTextFor(line.voiceKey)
+        praiseSeq++
+        val seqNow = praiseSeq
+        _uiState.update { it.copy(praise = PraiseUi(text, seqNow)) }
+        praiseClearJob?.cancel()
+        praiseClearJob = viewModelScope.launch {
+            delay(PRAISE_DISPLAY_MS)
+            _uiState.update { if (it.praise?.seq == seqNow) it.copy(praise = null) else it }
+        }
+        playPraiseAudioAndLog(line, level)
+    }
+
+    private fun playPraiseAudioAndLog(line: PraiseLine, level: Int) {
+        decideVoiceBucketIfNeeded(atPraiseMoment = true)
+        val played = voicePlayer.play(line.voiceKey, line.take)
+        analytics.event(
+            Analytics.PRAISE_SHOWN,
+            mapOf(
+                "kind" to line.kind.analyticsValue,
+                "line" to line.voiceKey,
+                "tier" to line.tier,
+                "voice" to if (played) 1 else 0,
+                "level" to level,
+            ),
+        )
+    }
+
+    private fun decideVoiceBucketIfNeeded(atPraiseMoment: Boolean) {
+        if (prefs.voiceBucket.isNotEmpty()) return
+        val rcActivated = AdsConfig.remoteConfigActivated
+        if (!isUpgradeInstall && !rcActivated && !atPraiseMoment) return
+        val decision = decideVoiceDefault(
+            isUpgrade = isUpgradeInstall,
+            rcActivated = rcActivated,
+            rcValue = adsConfig.voiceDefault(),
+        )
+        prefs.voiceBucket = decision.bucket
+        if (!prefs.hasExplicitVoiceSetting) {
+            prefs.voiceOn = decision.voiceOn
+            _uiState.update { it.copy(voiceOn = decision.voiceOn) }
+        }
+        analytics.setUserProperty(Analytics.PROP_VOICE_BUCKET, decision.bucket)
+        AdsConfig.removeActivationListener(rcActivationListener)
+    }
+
+    @StringRes
+    private fun praiseResForKey(voiceKey: String): Int = when (voiceKey) {
+        "nice" -> R.string.praise_nice
+        "great" -> R.string.praise_great
+        "excellent" -> R.string.praise_excellent
+        "awesome" -> R.string.praise_awesome
+        "unstoppable" -> R.string.praise_unstoppable
+        "fabulous" -> R.string.praise_fabulous
+        "great_job" -> R.string.praise_great_job
+        "well_done" -> R.string.praise_well_done
+        "you_did_it" -> R.string.praise_you_did_it
+        "brilliant" -> R.string.praise_brilliant
+        "on_a_roll" -> R.string.praise_on_a_roll
+        "amazing_streak" -> R.string.praise_amazing_streak
+        "what_a_comeback" -> R.string.praise_what_a_comeback
+        "full_bloom" -> R.string.praise_full_bloom
+        "so_close" -> R.string.praise_so_close
+        else -> R.string.praise_nice
+    }
+
+    private fun praiseTextFor(voiceKey: String): String =
+        getApplication<Application>().getString(praiseResForKey(voiceKey))
+
     companion object {
         private const val COMPLETE_DELAY_MS = 520L
         private const val HINT_MS = 4000L
+        private const val PRAISE_DISPLAY_MS = 1600L
     }
 }

@@ -70,6 +70,7 @@ import com.aweagle.arrowbloom.ui.GameUiState
 import com.aweagle.arrowbloom.ui.GameViewModel
 import com.aweagle.arrowbloom.ui.IconButton
 import com.aweagle.arrowbloom.ui.components.ArrowCanvas
+import com.aweagle.arrowbloom.ui.design.WordArt
 import com.aweagle.arrowbloom.ui.pressable
 import com.aweagle.arrowbloom.ui.theme.HeartEmpty
 import com.aweagle.arrowbloom.ui.theme.HeartRed
@@ -184,6 +185,22 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                         onArrowTapped = vm::onArrowTapped,
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
                     )
+                }
+            }
+
+            // S2 praise zone placeholder so voice lines never play without word art (S5 replaces layout)
+            Box(
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                state.praise?.let { p ->
+                    key(p.seq) {
+                        WordArt(
+                            text = p.text,
+                            maxSize = 48.dp,
+                            announce = true,
+                        )
+                    }
                 }
             }
 

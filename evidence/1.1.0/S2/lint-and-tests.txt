@@ -1,0 +1,15 @@
+﻿S2 Verification Summary (post-final-edit)
+testDebugUnitTest: total=93 fail=0 skip=1 (1 pre-existing skip in PuzzleGeneratorTest)
+testReleaseUnitTest: total=93 fail=0 skip=1
+Selected S2 + regression test suites:
+  com.aweagle.arrowbloom.AllStringsTranslatedTest: tests=1 fail=0 skip=0
+  com.aweagle.arrowbloom.audio.HapticRulesTest: tests=2 fail=0 skip=0
+  com.aweagle.arrowbloom.audio.MusicEngineTest: tests=2 fail=0 skip=0
+  com.aweagle.arrowbloom.data.PrefsTest: tests=1 fail=0 skip=0
+  com.aweagle.arrowbloom.data.RunCodecAndPrefsTest: tests=5 fail=0 skip=0
+  com.aweagle.arrowbloom.engagement.PraiseDirectorTest: tests=15 fail=0 skip=0
+  com.aweagle.arrowbloom.engagement.VoiceDefaultTest: tests=1 fail=0 skip=0
+  com.aweagle.arrowbloom.V11EngagementRulesTest: tests=6 fail=0 skip=0
+lintDebug: errors=0 warnings=52 hints=2
+lintRelease: errors=0 warnings=52 hints=2
+assembleRelease: app-release.apk size=9671890 bytes

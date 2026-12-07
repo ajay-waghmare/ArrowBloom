@@ -287,6 +287,13 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean(KEY_VOICE_ON, true)
         set(value) = sp.edit { putBoolean(KEY_VOICE_ON, value) }
 
+    var voiceBucket: String
+        get() = sp.getString(KEY_VOICE_BUCKET, "") ?: ""
+        set(value) = sp.edit { putString(KEY_VOICE_BUCKET, value) }
+
+    val hasExplicitVoiceSetting: Boolean
+        get() = sp.contains(KEY_VOICE_ON)
+
     var settingsNewSeen: Boolean
         get() = sp.getBoolean(KEY_SETTINGS_NEW_SEEN, false)
         set(value) = sp.edit { putBoolean(KEY_SETTINGS_NEW_SEEN, value) }
@@ -364,6 +371,7 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_REDUCE_MOTION = "reduce_motion"
         private const val KEY_LARGER_TEXT = "larger_text"
         private const val KEY_VOICE_ON = "voice_on"
+        private const val KEY_VOICE_BUCKET = "voice_bucket"
         private const val KEY_SETTINGS_NEW_SEEN = "settings_new_seen"
     }
 }

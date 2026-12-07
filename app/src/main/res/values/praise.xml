@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Word art & English praise strings stay English in all seven locales (D4). -->
+    <string name="praise_nice" translatable="false">Nice!</string>
+    <string name="praise_great" translatable="false">Great!</string>
+    <string name="praise_excellent" translatable="false">Excellent!</string>
+    <string name="praise_awesome" translatable="false">Awesome!</string>
+    <string name="praise_unstoppable" translatable="false">Unstoppable!</string>
+    <string name="praise_fabulous" translatable="false">Fabulous!</string>
+    <string name="praise_great_job" translatable="false">Great job!</string>
+    <string name="praise_well_done" translatable="false">Well done!</string>
+    <string name="praise_you_did_it" translatable="false">You did it!</string>
+    <string name="praise_brilliant" translatable="false">Brilliant!</string>
+    <string name="praise_on_a_roll" translatable="false">On a roll!</string>
+    <string name="praise_amazing_streak" translatable="false">Amazing streak!</string>
+    <string name="praise_what_a_comeback" translatable="false">What a comeback!</string>
+    <string name="praise_full_bloom" translatable="false">Full bloom!</string>
+    <string name="praise_so_close" translatable="false">So close!</string>
+</resources>

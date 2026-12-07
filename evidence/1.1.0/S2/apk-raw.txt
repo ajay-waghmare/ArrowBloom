@@ -1,0 +1,125 @@
+﻿R8 release APK .ogg entries count: 30
+res/_5.ogg
+res/_G.ogg
+res/3j.ogg
+res/4D.ogg
+res/6f.ogg
+res/7f.ogg
+res/aF.ogg
+res/AK.ogg
+res/Bw.ogg
+res/cn.ogg
+res/-D.ogg
+res/D1.ogg
+res/DZ.ogg
+res/ex.ogg
+res/fa.ogg
+res/Fr.ogg
+res/Kg.ogg
+res/KH.ogg
+res/lo.ogg
+res/mY.ogg
+res/my.ogg
+res/R4.ogg
+res/RR.ogg
+res/sP.ogg
+res/t8.ogg
+res/u2.ogg
+res/vd.ogg
+res/vz.ogg
+res/wc.ogg
+res/Z5.ogg
+
+resources.txt raw:voice_* reachability entries (92):
+Marking raw:voice_nice_1:2131689492 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_nice_2:2131689493 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_great_1:2131689488 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_great_2:2131689489 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_excellent_1:2131689482 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_excellent_2:2131689483 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_awesome_1:2131689478 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_awesome_2:2131689479 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_unstoppable_1:2131689498 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_unstoppable_2:2131689499 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_fabulous_1:2131689484 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_fabulous_2:2131689485 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_great_job_1:2131689490 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_great_job_2:2131689491 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_well_done_1:2131689500 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_well_done_2:2131689501 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_you_did_it_1:2131689504 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_you_did_it_2:2131689505 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_brilliant_1:2131689480 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_brilliant_2:2131689481 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_on_a_roll_1:2131689494 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_on_a_roll_2:2131689495 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_amazing_streak_1:2131689476 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_amazing_streak_2:2131689477 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_what_a_comeback_1:2131689502 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_what_a_comeback_2:2131689503 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_full_bloom_1:2131689486 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_full_bloom_2:2131689487 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_so_close_1:2131689496 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_so_close_2:2131689497 reachable: referenced from in_memory_r8_base_classes0.dex
+Marking raw:voice_on_a_roll_1:2131689494 used because it matches string pool constant voice_on
+Marking raw:voice_on_a_roll_2:2131689495 used because it matches string pool constant voice_on
+Marking raw:voice_amazing_streak_1:2131689476 used because it matches string pool constant voice
+Marking raw:voice_amazing_streak_2:2131689477 used because it matches string pool constant voice
+Marking raw:voice_awesome_1:2131689478 used because it matches string pool constant voice
+Marking raw:voice_awesome_2:2131689479 used because it matches string pool constant voice
+Marking raw:voice_brilliant_1:2131689480 used because it matches string pool constant voice
+Marking raw:voice_brilliant_2:2131689481 used because it matches string pool constant voice
+Marking raw:voice_excellent_1:2131689482 used because it matches string pool constant voice
+Marking raw:voice_excellent_2:2131689483 used because it matches string pool constant voice
+Marking raw:voice_fabulous_1:2131689484 used because it matches string pool constant voice
+Marking raw:voice_fabulous_2:2131689485 used because it matches string pool constant voice
+Marking raw:voice_full_bloom_1:2131689486 used because it matches string pool constant voice
+Marking raw:voice_full_bloom_2:2131689487 used because it matches string pool constant voice
+Marking raw:voice_great_1:2131689488 used because it matches string pool constant voice
+Marking raw:voice_great_2:2131689489 used because it matches string pool constant voice
+Marking raw:voice_great_job_1:2131689490 used because it matches string pool constant voice
+Marking raw:voice_great_job_2:2131689491 used because it matches string pool constant voice
+Marking raw:voice_nice_1:2131689492 used because it matches string pool constant voice
+Marking raw:voice_nice_2:2131689493 used because it matches string pool constant voice
+Marking raw:voice_on_a_roll_1:2131689494 used because it matches string pool constant voice
+Marking raw:voice_on_a_roll_2:2131689495 used because it matches string pool constant voice
+Marking raw:voice_so_close_1:2131689496 used because it matches string pool constant voice
+Marking raw:voice_so_close_2:2131689497 used because it matches string pool constant voice
+Marking raw:voice_unstoppable_1:2131689498 used because it matches string pool constant voice
+Marking raw:voice_unstoppable_2:2131689499 used because it matches string pool constant voice
+Marking raw:voice_well_done_1:2131689500 used because it matches string pool constant voice
+Marking raw:voice_well_done_2:2131689501 used because it matches string pool constant voice
+Marking raw:voice_what_a_comeback_1:2131689502 used because it matches string pool constant voice
+Marking raw:voice_what_a_comeback_2:2131689503 used because it matches string pool constant voice
+Marking raw:voice_you_did_it_1:2131689504 used because it matches string pool constant voice
+Marking raw:voice_you_did_it_2:2131689505 used because it matches string pool constant voice
+raw:voice_amazing_streak_1:2131689476
+raw:voice_amazing_streak_2:2131689477
+raw:voice_awesome_1:2131689478
+raw:voice_awesome_2:2131689479
+raw:voice_brilliant_1:2131689480
+raw:voice_brilliant_2:2131689481
+raw:voice_excellent_1:2131689482
+raw:voice_excellent_2:2131689483
+raw:voice_fabulous_1:2131689484
+raw:voice_fabulous_2:2131689485
+raw:voice_full_bloom_1:2131689486
+raw:voice_full_bloom_2:2131689487
+raw:voice_great_1:2131689488
+raw:voice_great_2:2131689489
+raw:voice_great_job_1:2131689490
+raw:voice_great_job_2:2131689491
+raw:voice_nice_1:2131689492
+raw:voice_nice_2:2131689493
+raw:voice_on_a_roll_1:2131689494
+raw:voice_on_a_roll_2:2131689495
+raw:voice_so_close_1:2131689496
+raw:voice_so_close_2:2131689497
+raw:voice_unstoppable_1:2131689498
+raw:voice_unstoppable_2:2131689499
+raw:voice_well_done_1:2131689500
+raw:voice_well_done_2:2131689501
+raw:voice_what_a_comeback_1:2131689502
+raw:voice_what_a_comeback_2:2131689503
+raw:voice_you_did_it_1:2131689504
+raw:voice_you_did_it_2:2131689505

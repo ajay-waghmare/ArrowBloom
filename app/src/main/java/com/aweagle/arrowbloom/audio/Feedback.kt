@@ -2,14 +2,17 @@ package com.aweagle.arrowbloom.audio
 
 import android.content.Context
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.util.Log
 
 /**
- * Haptics. Sound lives in [MusicEngine]; this only answers the finger. Every call is gated
- * by the in-app setting through [hapticsOn] and every failure is swallowed.
+ * Haptics (three discrete types: [tick], [double], [heavy], plus growing [escape] buzz).
+ * Every call checks both the in-app Haptics switch ([hapticsOn]) and the system touch-feedback
+ * setting (API 33+ via [VibrationAttributes.USAGE_TOUCH]; API <33 via [Settings.System]).
  */
 class Feedback(
     context: Context,
@@ -27,34 +30,90 @@ class Feedback(
         }
     }
 
-    /** Finger down on anything tappable: the button answers before it acts. */
-    fun press() = buzz(9)
+    private val touchAttributes: VibrationAttributes? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_TOUCH)
+                .build()
+        } else {
+            null
+        }
+    }
 
-    fun tap() = buzz(12)
+    /** Crisp 10 ms / EFFECT_TICK: press, hint, star land, chain tier, chest, streak, UI buttons. */
+    fun tick() {
+        val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+        } else {
+            VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+        dispatch(effect)
+    }
 
-    /** An arrow escaped; a touch stronger as the combo grows. */
-    fun escape(combo: Int) = buzz(16L + (combo - 1).coerceIn(0, 6) * 4L)
+    /** Short double buzz (`0, 28, 50, 28`): blocked tap. */
+    fun double() {
+        dispatch(VibrationEffect.createWaveform(longArrayOf(0L, 28L, 50L, 28L), -1))
+    }
 
-    /** A blocked tap: a short double buzz, clearly different from an escape. */
-    fun blocked() {
-        if (!hapticsOn()) return
+    /** Heavy confirmation (`EFFECT_HEAVY_CLICK` / 60 ms): board clear & milestone wins. */
+    fun heavy() {
+        val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+        } else {
+            VibrationEffect.createOneShot(60L, VibrationEffect.DEFAULT_AMPLITUDE)
+        }
+        dispatch(effect)
+    }
+
+    /** Finger down on anything tappable: answers with [tick]. */
+    fun press() = tick()
+
+    fun tap() = tick()
+
+    /** An arrow escaped; today's light buzz growing with the chain. */
+    fun escape(combo: Int) {
+        dispatch(
+            VibrationEffect.createOneShot(
+                HapticRules.escapeDurationMs(combo),
+                VibrationEffect.DEFAULT_AMPLITUDE,
+            ),
+        )
+    }
+
+    /** A blocked tap: delegates to [double]. */
+    fun blocked() = double()
+
+    /** Board cleared: delegates to [heavy]. */
+    fun complete() = heavy()
+
+    private fun isAllowed(): Boolean {
+        if (!hapticsOn()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            @Suppress("DEPRECATION")
+            val enabled = runCatching {
+                Settings.System.getInt(appCtx.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1)
+            }.getOrDefault(1)
+            if (enabled == 0) return false
+        }
+        return true
+    }
+
+    private fun dispatch(effect: VibrationEffect) {
+        if (!isAllowed()) return
         val v = vibrator ?: return
         if (!v.hasVibrator()) return
         try {
-            v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 28, 50, 28), -1))
-        } catch (t: Throwable) { Log.w(TAG, "vibrate failed", t) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                v.vibrate(effect, touchAttributes ?: return)
+            } else {
+                v.vibrate(effect)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "vibrate failed", t)
+        }
     }
 
-    fun complete() = buzz(60)
-
-    private fun buzz(ms: Long) {
-        if (!hapticsOn()) return
-        val v = vibrator ?: return
-        if (!v.hasVibrator()) return
-        try {
-            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-        } catch (t: Throwable) { Log.w(TAG, "vibrate failed", t) }
+    companion object {
+        private const val TAG = "Feedback"
     }
-
-    companion object { private const val TAG = "Feedback" }
 }

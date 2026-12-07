@@ -2,6 +2,7 @@ package com.aweagle.arrowbloom.analytics
 
 import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import com.aweagle.arrowbloom.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.analytics.FirebaseAnalytics
@@ -57,6 +58,8 @@ interface Analytics {
         const val UPDATE_TAP = "update_tap"
         const val PURCHASE_RESULT = "purchase_result"
         const val SETTINGS_CHANGE = "settings_change"
+        const val PRAISE_SHOWN = "praise_shown"
+        const val PROP_VOICE_BUCKET = "voice_bucket"
 
         fun create(context: Context): Analytics =
             if (BuildConfig.ANALYTICS_ENABLED && hasFirebase(context)) FirebaseAnalyticsHost(context) else NoOpAnalytics
@@ -66,11 +69,22 @@ interface Analytics {
         }.getOrDefault(false)
 
         fun flagString(enabled: Boolean): String = if (enabled) "1" else "0"
+
+        internal fun debugLog(name: String, params: Map<String, Any?>) {
+            if (!BuildConfig.DEBUG) return
+            runCatching { Log.i("ArrowAnalytics", "$name $params") }
+        }
     }
 }
 
 object NoOpAnalytics : Analytics {
-    override fun event(name: String, params: Map<String, Any?>) = Unit
+    override fun event(name: String, params: Map<String, Any?>) {
+        Analytics.debugLog(name, params)
+    }
+
+    override fun setUserProperty(key: String, value: String) {
+        Analytics.debugLog("user_property", mapOf(key to value))
+    }
 }
 
 class FirebaseAnalyticsHost(context: Context) : Analytics {
@@ -78,6 +92,7 @@ class FirebaseAnalyticsHost(context: Context) : Analytics {
     private val crash = runCatching { FirebaseCrashlytics.getInstance() }.getOrNull()
 
     override fun event(name: String, params: Map<String, Any?>) {
+        Analytics.debugLog(name, params)
         runCatching { fa?.logEvent(name, params.toBundle()) }
     }
 
@@ -86,6 +101,7 @@ class FirebaseAnalyticsHost(context: Context) : Analytics {
     }
 
     override fun setUserProperty(key: String, value: String) {
+        Analytics.debugLog("user_property", mapOf(key to value))
         runCatching {
             fa?.setUserProperty(key, value)
             crash?.setCustomKey(key, value)

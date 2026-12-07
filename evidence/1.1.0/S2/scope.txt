@@ -1,0 +1,27 @@
+﻿Branch: feat/v1.1-engagement-upgrade
+Base (S1 tip): 3a62c57
+Gradle/Main-Manifest diffs count: 0
+Status:
+ M app/src/main/java/com/aweagle/arrowbloom/ArrowBloomApp.kt
+ M app/src/main/java/com/aweagle/arrowbloom/analytics/Analytics.kt
+ M app/src/main/java/com/aweagle/arrowbloom/audio/Feedback.kt
+ M app/src/main/java/com/aweagle/arrowbloom/audio/MusicEngine.kt
+ M app/src/main/java/com/aweagle/arrowbloom/data/Prefs.kt
+ M app/src/main/java/com/aweagle/arrowbloom/monetize/AdRules.kt
+ M app/src/main/java/com/aweagle/arrowbloom/ui/GameViewModel.kt
+ M app/src/main/java/com/aweagle/arrowbloom/ui/screens/Dialogs.kt
+ M app/src/main/java/com/aweagle/arrowbloom/ui/screens/GameScreen.kt
+ M app/src/test/java/com/aweagle/arrowbloom/data/PrefsTest.kt
+?? app/src/main/java/com/aweagle/arrowbloom/audio/HapticRules.kt
+?? app/src/main/java/com/aweagle/arrowbloom/audio/VoiceDurations.kt
+?? app/src/main/java/com/aweagle/arrowbloom/audio/VoicePlayer.kt
+?? app/src/main/java/com/aweagle/arrowbloom/engagement/PraiseDirector.kt
+?? app/src/main/java/com/aweagle/arrowbloom/engagement/VoiceDefault.kt
+?? app/src/main/res/raw/
+?? app/src/main/res/values/praise.xml
+?? app/src/main/res/xml/keep.xml
+?? app/src/test/java/com/aweagle/arrowbloom/audio/
+?? app/src/test/java/com/aweagle/arrowbloom/engagement/
+?? docs/
+?? evidence/1.1.0/S2/
+?? tools/generate-voice-placeholders.js

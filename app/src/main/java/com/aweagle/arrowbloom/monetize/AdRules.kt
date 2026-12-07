@@ -82,6 +82,7 @@ object AdsRules {
     const val KEY_REVIEW_PROMPT_ENABLED = "review_prompt_enabled"
     const val KEY_REVIEW_MIN_DAYS = "review_min_days"
     const val KEY_MIN_VERSION = "min_supported_version_code"
+    const val KEY_VOICE_DEFAULT = "voice_default"
 
     const val DEFAULT_BANNER = false
     const val DEFAULT_INTERSTITIAL = false
@@ -96,6 +97,7 @@ object AdsRules {
     const val DEFAULT_REVIEW_PROMPT_ENABLED = true
     const val DEFAULT_REVIEW_MIN_DAYS = 5L
     const val DEFAULT_MIN_VERSION = 1L
+    const val DEFAULT_VOICE_DEFAULT = true
 }
 
 class AdsConfig {
@@ -108,6 +110,7 @@ class AdsConfig {
     fun interstitialEnabled(): Boolean = readBool(AdsRules.KEY_INTERSTITIAL, AdsRules.DEFAULT_INTERSTITIAL)
     fun rewardedFallbackGrant(): Boolean = readBool(AdsRules.KEY_REWARDED_FALLBACK_GRANT, AdsRules.DEFAULT_REWARDED_FALLBACK_GRANT)
     fun reviewPromptEnabled(): Boolean = readBool(AdsRules.KEY_REVIEW_PROMPT_ENABLED, AdsRules.DEFAULT_REVIEW_PROMPT_ENABLED)
+    fun voiceDefault(): Boolean = readBool(AdsRules.KEY_VOICE_DEFAULT, AdsRules.DEFAULT_VOICE_DEFAULT)
 
     fun maxRevivesPerBoard(): Int = readLong(AdsRules.KEY_MAX_REVIVES_PER_BOARD, AdsRules.DEFAULT_MAX_REVIVES_PER_BOARD.toLong()).toInt().coerceIn(1, 5)
     fun luckyChestCooldownHours(): Long = readLong(AdsRules.KEY_LUCKY_CHEST_COOLDOWN_HOURS, AdsRules.DEFAULT_LUCKY_CHEST_COOLDOWN_HOURS).coerceAtLeast(1L)
@@ -131,5 +134,25 @@ class AdsConfig {
     companion object {
         @Volatile
         var appContext: android.content.Context? = null
+
+        @Volatile
+        var remoteConfigActivated: Boolean = false
+            private set
+
+        private val activationListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+        fun addActivationListener(listener: () -> Unit) {
+            activationListeners.add(listener)
+            if (remoteConfigActivated) listener()
+        }
+
+        fun removeActivationListener(listener: () -> Unit) {
+            activationListeners.remove(listener)
+        }
+
+        fun markRemoteConfigActivated() {
+            remoteConfigActivated = true
+            for (listener in activationListeners) listener()
+        }
     }
 }

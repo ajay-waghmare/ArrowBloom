@@ -72,11 +72,18 @@ class ArrowBloomApp : Application() {
                         AdsRules.KEY_REVIEW_PROMPT_ENABLED to AdsRules.DEFAULT_REVIEW_PROMPT_ENABLED,
                         AdsRules.KEY_REVIEW_MIN_DAYS to AdsRules.DEFAULT_REVIEW_MIN_DAYS,
                         AdsRules.KEY_MIN_VERSION to AdsRules.DEFAULT_MIN_VERSION,
+                        AdsRules.KEY_VOICE_DEFAULT to AdsRules.DEFAULT_VOICE_DEFAULT,
                     )
                 )
-                fetchAndActivate()
+                fetchAndActivate().addOnCompleteListener { task ->
+                    if (task.isSuccessful) AdsConfig.markRemoteConfigActivated()
+                }
                 addOnConfigUpdateListener(object : ConfigUpdateListener {
-                    override fun onUpdate(configUpdate: ConfigUpdate) { activate() }
+                    override fun onUpdate(configUpdate: ConfigUpdate) {
+                        activate().addOnCompleteListener { task ->
+                            if (task.isSuccessful) AdsConfig.markRemoteConfigActivated()
+                        }
+                    }
                     override fun onError(error: FirebaseRemoteConfigException) {}
                 })
             }
