@@ -44,7 +44,7 @@ Every release must pass **all 4 Gates** before uploading or rolling out on Googl
 
 ### Gate 3: Build, `16 KB`, Signing & Manifest Proof
 - [ ] **Gradle Release Verification:** `$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; .\gradlew.bat :app:testReleaseUnitTest :app:lintRelease :app:bundleRelease --rerun-tasks` passes with **`0` unit test failures** and **`0` lint errors**.
-- [ ] **Signing & `16 KB` Check:** Verify `jarsigner -verify <aab>` -> `jar verified.` and `node ../BlockBloom/tools/check-16kb.js <aab>` -> **`0 .so` files** (`16 KB` clean), `targetSdk = 36`, `versionCode` bumped (`next available = 6+`).
+- [ ] **Signing & `16 KB` Check:** Verify `jarsigner -verify <aab>` -> `jar verified.` and `node ../BlockBloom/tools/check-16kb.js <aab>` -> **`0 .so` files** (`16 KB` clean), `targetSdk = 36`, `versionCode` bumped (`next available = 7+`, since offline `1.0.2` took `vc6` on `internal`).
 - [ ] **Merged Manifest Audit:** Inspect `C:\Users\Ajay\.build-arrowbloom\app\intermediates\merged_manifest\release\processReleaseMainManifest\AndroidManifest.xml` to verify exact permissions, `versionCode`, and `versionName`.
 
 ### Gate 4: Play Release & Post-Release Sync
