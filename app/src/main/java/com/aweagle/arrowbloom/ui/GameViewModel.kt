@@ -64,6 +64,9 @@ import com.aweagle.arrowbloom.ui.home.HeroUi
 import com.aweagle.arrowbloom.ui.home.HomeReveal
 import com.aweagle.arrowbloom.ui.home.V11PrefsMigration
 import com.aweagle.arrowbloom.ui.home.cropBoardForPreview
+import com.aweagle.arrowbloom.ui.game.GameZonesRules
+import com.aweagle.arrowbloom.ui.game.IdleGlowRules
+import com.aweagle.arrowbloom.ui.game.IdleGlowTracker
 import com.aweagle.arrowbloom.ui.theme.GardenPalette
 import com.aweagle.arrowbloom.ui.theme.Palettes
 import com.aweagle.arrowbloom.update.InAppUpdateHost
@@ -86,6 +89,7 @@ enum class Screen { HOME, GARDENS, CALENDAR, QUESTS, SHOP, GAME, SETTINGS }
 data class EscapeEvent(val seq: Long, val arrow: Arrow, val combo: Int)
 data class BlockedEvent(val seq: Long, val arrowId: Int, val blockerId: Int, val freeSteps: Int)
 data class PraiseUi(val text: String, val seq: Long)
+data class HeartGlow(val from: Int, val seq: Long)
 
 data class Outcome(
     val mode: RunMode,
@@ -144,7 +148,10 @@ data class GameUiState(
     val coach: CoachUi? = null,
     val coachTapMarker: GridPos? = null,
     val tutorial: Boolean = false,
+    val hasCoachZone: Boolean = false,
     val guidedArrowId: Int? = null,
+    val heartGlow: HeartGlow? = null,
+    val idleGlow: Boolean = false,
     val reveal: HomeReveal = HomeReveal.of(0, 0),
     val tabsRevealedSeen: Boolean = false,
     val cardsRevealedSeen: Boolean = false,
@@ -255,6 +262,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var heroResetJob: Job? = null
     private var coachHideJob: Job? = null
     private var coachSeq = 0
+    private val idleGlowTracker = IdleGlowTracker()
+    private var idleGlowJob: Job? = null
+    private var heartGlowSeq = 0L
     private var praiseSeq = 0L
     private var praiseDueJob: Job? = null
     private var praiseClearJob: Job? = null
@@ -341,10 +351,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val allowed = WinBackScheduler.hasSystemPermission(app)
         analytics.setUserProperty("push_ready", Analytics.flagString(prefs.notificationsOn && allowed))
         _uiState.update { refreshHome(it).copy(systemNotificationsAllowed = allowed) }
+        if (_uiState.value.screen == Screen.GAME) scheduleIdleGlow()
     }
 
     fun onBackground() {
         inForeground = false
+        idleGlowJob?.cancel()
         saveRun()
         voicePlayer.stop()
         music.setPlaying(false)
@@ -354,6 +366,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        idleGlowJob?.cancel()
         AdsConfig.removeActivationListener(rcActivationListener)
         saveRun()
         voicePlayer.release()
@@ -375,15 +388,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun selectTab(tab: Screen) {
         feedback.tap()
         if (tab == Screen.HOME || tab == Screen.GARDENS || tab == Screen.CALENDAR || tab == Screen.QUESTS || tab == Screen.SHOP) {
+            idleGlowJob?.cancel()
             saveRun()
-            _uiState.update { refreshHome(it.copy(screen = tab)).copy(hintArrowId = null, showHintOfferDialog = false) }
+            _uiState.update { refreshHome(it.copy(screen = tab)).copy(hintArrowId = null, showHintOfferDialog = false, idleGlow = false) }
             preloadRewardedForTab(tab)
         }
     }
 
     fun goHome() {
+        idleGlowJob?.cancel()
         saveRun()
-        _uiState.update { refreshHome(it.copy(screen = Screen.HOME)).copy(hintArrowId = null, showHintOfferDialog = false) }
+        _uiState.update { refreshHome(it.copy(screen = Screen.HOME)).copy(hintArrowId = null, showHintOfferDialog = false, idleGlow = false) }
         preloadRewardedForTab(Screen.HOME)
     }
 
@@ -406,6 +421,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openSettings() {
+        idleGlowJob?.cancel()
         val alreadySeen = prefs.settingsNewSeen
         prefs.settingsNewSeen = true
         settingsFrom = _uiState.value.screen.takeIf { it != Screen.SETTINGS } ?: Screen.HOME
@@ -413,6 +429,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 screen = Screen.SETTINGS,
                 settingsNewSeen = alreadySeen,
+                idleGlow = false,
                 systemNotificationsAllowed = WinBackScheduler.hasSystemPermission(getApplication()),
             )
         }
@@ -424,12 +441,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             val synced = it.copy(settingsNewSeen = prefs.settingsNewSeen)
             if (back == Screen.GAME) gameState(synced).copy(screen = back) else refreshHome(synced.copy(screen = back))
         }
+        if (back == Screen.GAME) scheduleIdleGlow()
     }
 
     fun playOrContinue() {
         val e = engine
         if (e != null && !e.isLevelCompleted && !e.isFailed && _uiState.value.hasSavedRun) {
-            _uiState.update { gameState(it).copy(screen = Screen.GAME) }
+            _uiState.update { gameState(it).copy(screen = Screen.GAME, idleGlow = false) }
+            scheduleIdleGlow()
             if (AdPreloadRules.shouldPreloadRewardedOnNearFail(
                     adsEnabled = BuildConfig.ADS_ENABLED,
                     heartsLeft = e.heartsLeft,
@@ -542,9 +561,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 coach = coach,
                 coachTapMarker = coachTapMarker,
                 tutorial = coach != null,
+                hasCoachZone = GameZonesRules.nextCoachZoneState(false, coach != null),
                 guidedArrowId = guided,
+                heartGlow = null,
+                idleGlow = false,
             )
         }
+        idleGlowTracker.onBoardStarted(boardSeq, SystemClock.elapsedRealtime())
+        scheduleIdleGlow()
     }
 
     private fun prefetchNextLevel(nextLvl: Int) {
@@ -611,6 +635,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun onArrowTapped(arrowId: Int) {
         val e = engine ?: return
         if (_uiState.value.outcome != null || _uiState.value.failed) return
+        onGameInteraction()
         when (val result = e.onArrowTapped(arrowId)) {
             is TapResult.Escaped -> onEscaped(e, result)
             is TapResult.Blocked -> onBlocked(e, result)
@@ -719,6 +744,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 blockedEvent = BlockedEvent(seq, result.arrow.id, result.blockerId, result.freeSteps),
                 praise = null,
                 coach = updatedCoach,
+                hasCoachZone = GameZonesRules.nextCoachZoneState(it.hasCoachZone, updatedCoach != null),
                 hintArrowId = null,
             )
         }
@@ -783,12 +809,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyRevive(e: GameEngine, source: String) {
+        val prevHearts = e.heartsLeft.coerceAtLeast(0)
         if (!e.revive(GameEngine.REVIVE_HEARTS)) return
+        heartGlowSeq++
+        val glowNow = HeartGlow(prevHearts, heartGlowSeq)
         prefs.totalRevivesUsed += 1
         saveRun()
         voicePlayer.stop()
         analytics.event(Analytics.REVIVE_USED, mapOf("level" to e.levelNumber, "source" to source, "attempt" to e.revivesUsed))
-        _uiState.update { refreshHome(gameState(it)).copy(failPraise = null) }
+        _uiState.update { refreshHome(gameState(it)).copy(failPraise = null, heartGlow = glowNow) }
+        scheduleIdleGlow()
         toast(getApplication<Application>().getString(R.string.revived_toast))
     }
 
@@ -903,10 +933,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 coach = null,
                 coachTapMarker = null,
                 tutorial = false,
+                hasCoachZone = false,
                 guidedArrowId = null,
+                idleGlow = false,
                 hintArrowId = null,
             )
         }
+        idleGlowJob?.cancel()
         val expectedSeq = boardSeq
         clearVoiceJob = viewModelScope.launch {
             val waitMs = (scheduled.voiceAtMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
@@ -938,9 +971,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun hint() {
         val e = engine ?: return
         if (_uiState.value.outcome != null || _uiState.value.failed) return
+        val wasIdleGlowing = _uiState.value.idleGlow
+        onGameInteraction()
         val boardLeft = _uiState.value.hintsRemaining
         if (boardLeft > 0) {
-            applyHint(e, fromBank = false)
+            applyHint(e, fromBank = false, afterIdleGlow = wasIdleGlowing)
             if (boardLeft == 1 && prefs.hintBank == 0) {
                 maybePreloadRewarded("low_hints")
             }
@@ -948,17 +983,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (prefs.hintBank > 0) {
             prefs.hintBank -= 1
-            applyHint(e, fromBank = true)
+            applyHint(e, fromBank = true, afterIdleGlow = wasIdleGlowing)
             if (prefs.hintBank == 0) {
                 maybePreloadRewarded("low_hints")
             }
             return
         }
-        _uiState.update { it.copy(showHintOfferDialog = true) }
+        _uiState.update { it.copy(showHintOfferDialog = true, idleGlow = false) }
+        idleGlowJob?.cancel()
         maybePreloadRewarded("need_hints")
     }
 
-    fun dismissHintOfferDialog() = _uiState.update { it.copy(showHintOfferDialog = false) }
+    fun dismissHintOfferDialog() {
+        _uiState.update { it.copy(showHintOfferDialog = false) }
+        scheduleIdleGlow()
+    }
 
     fun watchAdForHints() {
         _uiState.update { it.copy(showHintOfferDialog = false) }
@@ -981,11 +1020,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         engine?.let { hint() } ?: toast(getApplication<Application>().getString(R.string.hints_added, 1))
     }
 
-    private fun applyHint(e: GameEngine, fromBank: Boolean) {
+    private fun applyHint(e: GameEngine, fromBank: Boolean, afterIdleGlow: Boolean = false) {
         val id = e.useHint() ?: return
         music.hintPing()
         feedback.tap()
-        analytics.event(Analytics.HINT_USED, mapOf("level" to e.levelNumber, "from_bank" to fromBank))
+        analytics.event(
+            Analytics.HINT_USED,
+            mapOf(
+                "level" to e.levelNumber,
+                "from_bank" to fromBank,
+                "after_idle_glow" to if (afterIdleGlow) 1 else 0,
+            ),
+        )
         val newLeft = if (fromBank) _uiState.value.hintsRemaining else (_uiState.value.hintsRemaining - 1).coerceAtLeast(0)
         _uiState.update { refreshHome(it).copy(hintArrowId = id, hintsRemaining = newLeft) }
         saveRun()
@@ -999,7 +1045,56 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleGrid() {
         prefs.gridOn = !prefs.gridOn
         feedback.tap()
+        onGameInteraction()
         _uiState.update { it.copy(showGrid = prefs.gridOn) }
+    }
+
+    fun onGameInteraction() {
+        idleGlowTracker.onInteraction(SystemClock.elapsedRealtime())
+        if (_uiState.value.idleGlow) {
+            _uiState.update { it.copy(idleGlow = false) }
+        }
+        scheduleIdleGlow()
+    }
+
+    private fun scheduleIdleGlow() {
+        idleGlowJob?.cancel()
+        val s = _uiState.value
+        val e = engine
+        val allowed = IdleGlowRules.canRunTimer(
+            inForeground = inForeground,
+            isGameScreen = s.screen == Screen.GAME,
+            isLoadingBoard = s.isLoadingBoard,
+            hasCoach = s.coach != null,
+            hasOverlay = s.showHintOfferDialog || s.failed || s.outcome != null,
+            isCompletedOrFailed = e == null || e.isLevelCompleted || e.isFailed,
+        )
+        if (!allowed) return
+        val seqAtStart = boardSeq
+        idleGlowJob = viewModelScope.launch {
+            delay(IdleGlowRules.IDLE_DELAY_MS)
+            val nowState = _uiState.value
+            val nowEngine = engine ?: return@launch
+            if (seqAtStart != boardSeq) return@launch
+            val shouldLog = idleGlowTracker.tick(
+                nowMs = SystemClock.elapsedRealtime(),
+                inForeground = inForeground,
+                isGameScreen = nowState.screen == Screen.GAME,
+                isLoadingBoard = nowState.isLoadingBoard,
+                hasCoach = nowState.coach != null,
+                hasOverlay = nowState.showHintOfferDialog || nowState.failed || nowState.outcome != null,
+                isCompletedOrFailed = nowEngine.isLevelCompleted || nowEngine.isFailed,
+            )
+            if (idleGlowTracker.isGlowing && !nowState.idleGlow) {
+                _uiState.update { it.copy(idleGlow = true) }
+            }
+            if (shouldLog) {
+                analytics.event(
+                    Analytics.IDLE_GLOW_SHOWN,
+                    mapOf("level" to nowEngine.levelNumber, "mode" to mode.name),
+                )
+            }
+        }
     }
 
     // ----- chests, quests, achievements, shop & rewarded helper ----------------------------

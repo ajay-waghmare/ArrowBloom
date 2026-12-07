@@ -4,7 +4,7 @@
     <string name="journey">Viaje</string>
     <string name="level_n">Nivel %1$d</string>
     <string name="level_of">Nivel %1$d de %2$d</string>
-    <string name="level_in_garden">%1$s · %2$d/%3$d</string>
+    <string name="level_in_garden">%1$s · %2$d de %3$d</string>
     <string name="stars_collected">%1$d / %2$d</string>
     <string name="play">Jugar</string>
     <string name="continue_run">Continuar</string>
@@ -26,7 +26,7 @@
     <string name="shield_used">Escudo de racha usado: faltaste un día y tu racha sobrevivió</string>
     <string name="stats_levels">Niveles superados</string>
     <string name="stats_perfect">Despejes perfectos</string>
-    <string name="stats_combo">Mejor combo</string>
+    <string name="stats_combo">Mejor cadena</string>
     <string name="how_to_play">Cómo jugar</string>
     <string name="garden_meadow">Pradera</string>
     <string name="garden_orchard">Huerto</string>
@@ -126,7 +126,7 @@
     <string name="watch_ad_hints">Ver anuncio · +2 Pistas</string>
     <string name="buy_hint_coins">1 Pista · %1$d Monedas</string>
     <string name="cancel">Cancelar</string>
-    <string name="combo_chip">Combo ×%1$d</string>
+    <string name="combo_chip">Cadena ×%1$d</string>
     <string name="tier_badge">Nivel %1$d</string>
     <string name="loading_board">Preparando puzle…</string>
     <string name="ad_loading_wait">Cargando video…</string>
@@ -153,7 +153,7 @@
     <string name="quest_clear_levels">Supera %1$d niveles</string>
     <string name="quest_escape_arrows">Haz florecer %1$d flechas</string>
     <string name="quest_perfect_clears">Consigue %1$d victorias perfectas de 5★</string>
-    <string name="quest_reach_combo">Alcanza un combo de escape ×%1$d</string>
+    <string name="quest_reach_combo">Alcanza una cadena de %1$d</string>
     <string name="quest_daily_bloom">Completa la Flor Diaria de hoy</string>
     <string name="ach_lvl_10">Primer brote (10 niveles)</string>
     <string name="ach_lvl_50">Guardián del jardín (50 niveles)</string>
@@ -165,8 +165,8 @@
     <string name="ach_perf_50">Táctico impecable (50 × 5★)</string>
     <string name="ach_arrow_500">Llamador del viento (500 flechas)</string>
     <string name="ach_arrow_5000">Tormenta de pétalos (5,000 flechas)</string>
-    <string name="ach_combo_10">Flujo rítmico (Combo 10×)</string>
-    <string name="ach_combo_25">Cascada sinfónica (Combo 25×)</string>
+    <string name="ach_combo_10">Ritmo Fluido (cadena de 10)</string>
+    <string name="ach_combo_25">Cascada Sinfónica (cadena de 25)</string>
     <string name="ach_streak_7">Devoto semanal (Racha 7 días)</string>
     <string name="ach_streak_30">Leyenda botánica (Racha 30 días)</string>
     <string name="shop_title">Taller del jardín</string>
@@ -243,5 +243,10 @@
     <plurals name="a11y_hints">
         <item quantity="one">%1$d pista</item>
         <item quantity="other">%1$d pistas</item>
+    </plurals>
+    <string name="a11y_chain">Cadena de %1$d</string>
+    <plurals name="a11y_hint_button">
+        <item quantity="one">Pista, queda %1$d</item>
+        <item quantity="other">Pista, quedan %1$d</item>
     </plurals>
 </resources>

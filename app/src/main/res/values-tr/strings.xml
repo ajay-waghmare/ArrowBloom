@@ -4,7 +4,7 @@
     <string name="journey">Yolculuk</string>
     <string name="level_n">Bölüm %1$d</string>
     <string name="level_of">Bölüm %1$d / %2$d</string>
-    <string name="level_in_garden">%1$s · %2$d/%3$d</string>
+    <string name="level_in_garden">%1$s · %2$d / %3$d</string>
     <string name="stars_collected">%1$d / %2$d</string>
     <string name="play">Oyna</string>
     <string name="continue_run">Devam et</string>
@@ -25,7 +25,7 @@
     <string name="shield_used">Seri kalkanı kullanıldı: bir günü kaçırdın, serin korundu</string>
     <string name="stats_levels">Tamamlanan bölüm</string>
     <string name="stats_perfect">Kusursuz temizlik</string>
-    <string name="stats_combo">En iyi kombo</string>
+    <string name="stats_combo">En iyi zincir</string>
     <string name="how_to_play">Nasıl oynanır</string>
     <string name="garden_meadow">Çayır</string>
     <string name="garden_orchard">Meyve Bahçesi</string>
@@ -122,7 +122,7 @@
     <string name="watch_ad_hints">Reklam İzle · +2 İpucu</string>
     <string name="buy_hint_coins">1 İpucu · %1$d Altın</string>
     <string name="cancel">İptal</string>
-    <string name="combo_chip">Kombo ×%1$d</string>
+    <string name="combo_chip">Zincir ×%1$d</string>
     <string name="tier_badge">Kademe %1$d</string>
     <string name="loading_board">Bulmaca hazırlanıyor…</string>
     <string name="ad_loading_wait">Video yükleniyor…</string>
@@ -149,7 +149,7 @@
     <string name="quest_clear_levels">%1$d bölüm tamamla</string>
     <string name="quest_escape_arrows">%1$d ok açtır</string>
     <string name="quest_perfect_clears">%1$d Kusursuz 5★ tamamlama yap</string>
-    <string name="quest_reach_combo">%1$d× kaçış kombosuna ulaş</string>
+    <string name="quest_reach_combo">%1$d zincire ulaş</string>
     <string name="quest_daily_bloom">Bugünün Günlük Çiçeğini tamamla</string>
     <string name="ach_lvl_10">İlk Filiz (10 bölüm)</string>
     <string name="ach_lvl_50">Bahçe Bekçisi (50 bölüm)</string>
@@ -161,8 +161,8 @@
     <string name="ach_perf_50">Kusursuz Taktisyen (50 × 5★)</string>
     <string name="ach_arrow_500">Rüzgar Çağırıcısı (500 ok)</string>
     <string name="ach_arrow_5000">Yaprak Fırtınası (5.000 ok)</string>
-    <string name="ach_combo_10">Ritim Akışı (10× Kombo)</string>
-    <string name="ach_combo_25">Senfoni Çağlayanı (25× Kombo)</string>
+    <string name="ach_combo_10">Ritim Akışı (10 zincir)</string>
+    <string name="ach_combo_25">Senfoni Şelalesi (25 zincir)</string>
     <string name="ach_streak_7">Haftalık Müdavim (7 Günlük Seri)</string>
     <string name="ach_streak_30">Botanik Efsanesi (30 Günlük Seri)</string>
     <string name="shop_title">Bahçe Atölyesi</string>
@@ -239,5 +239,10 @@
     <plurals name="a11y_hints">
         <item quantity="one">%1$d ipucu</item>
         <item quantity="other">%1$d ipucu</item>
+    </plurals>
+    <string name="a11y_chain">%1$d zincir</string>
+    <plurals name="a11y_hint_button">
+        <item quantity="one">İpucu, %1$d kaldı</item>
+        <item quantity="other">İpucu, %1$d kaldı</item>
     </plurals>
 </resources>

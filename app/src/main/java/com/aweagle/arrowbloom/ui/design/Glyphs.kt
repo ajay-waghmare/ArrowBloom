@@ -199,6 +199,8 @@ fun HeartsRow(
     of: Int = 3,
     size: Dp = 26.dp,
     breakingIndex: Int = -1,
+    glowFrom: Int = -1,
+    glowSeq: Long = 0L,
     modifier: Modifier = Modifier,
     breakPreviewFraction: Float? = null,
 ) {
@@ -227,6 +229,22 @@ fun HeartsRow(
         }
     }
 
+    val reviveGlow = remember { Animatable(0f) }
+    LaunchedEffect(glowFrom, glowSeq, reduceMotion) {
+        if (glowFrom >= 0) {
+            if (reduceMotion) {
+                reviveGlow.snapTo(1f)
+                kotlinx.coroutines.delay(600L)
+                reviveGlow.snapTo(0f)
+            } else {
+                reviveGlow.snapTo(1f)
+                reviveGlow.animateTo(0f, tween(600))
+            }
+        } else {
+            reviveGlow.snapTo(0f)
+        }
+    }
+
     Row(
         modifier = modifier.clearAndSetSemantics { contentDescription = desc },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -250,6 +268,13 @@ fun HeartsRow(
                         val glintSize = Size(4.4f, 2.8f)
 
                         onDrawBehind {
+                            if (alive && glowFrom >= 0 && idx >= glowFrom && reviveGlow.value > 0.01f) {
+                                val haloRad = this.size.minDimension / 2f + 8.dp.toPx()
+                                drawCircle(
+                                    color = PetalGold.copy(alpha = 0.40f * reviveGlow.value),
+                                    radius = haloRad,
+                                )
+                            }
                             scale(s * gainScale, s * gainScale, pivot = Offset.Zero) {
                                 if (isBreaking) {
                                     drawPath(heartPath, HeartEmpty)

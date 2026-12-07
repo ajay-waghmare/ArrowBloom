@@ -367,11 +367,22 @@ fun BloomNavBar(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .offset(x = (-8).dp, y = 4.dp)
-                                .size(8.dp)
+                                .offset(x = 2.dp, y = (-2).dp)
+                                .size(18.dp)
                                 .clip(CircleShape)
-                                .background(HeartRed),
-                        )
+                                .background(Color.White)
+                                .padding(1.5.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = item.badgeCount.coerceAtMost(9).toString(),
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
                 }
                 Text(

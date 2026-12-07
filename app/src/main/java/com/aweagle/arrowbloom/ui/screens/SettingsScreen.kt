@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings as SystemSettings
 import android.widget.Toast
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,13 +70,18 @@ import com.aweagle.arrowbloom.ui.design.theme
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(state: GameUiState, vm: GameViewModel) {
+fun SettingsScreen(
+    state: GameUiState,
+    vm: GameViewModel,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     val context = LocalContext.current
     var showHowTo by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         SettingsContent(
             state = state,
+            scrollState = scrollState,
             onBack = { vm.feedback.tap(); vm.closeSettings() },
             onToggleSound = { vm.toggleSound() },
             onToggleMusic = { vm.toggleMusic() },
@@ -130,6 +136,7 @@ fun SettingsScreen(state: GameUiState, vm: GameViewModel) {
 @Composable
 private fun SettingsContent(
     state: GameUiState,
+    scrollState: ScrollState = rememberScrollState(),
     onBack: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleMusic: () -> Unit,
@@ -180,7 +187,7 @@ private fun SettingsContent(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp),
         ) {
             SectionLabel(stringResource(R.string.settings_section_sound), theme.accent)

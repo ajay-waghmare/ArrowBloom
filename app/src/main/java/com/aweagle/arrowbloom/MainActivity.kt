@@ -14,7 +14,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
@@ -24,6 +23,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -36,7 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -45,25 +52,19 @@ import com.aweagle.arrowbloom.ui.GameViewModel
 import com.aweagle.arrowbloom.ui.LocalPressHaptic
 import com.aweagle.arrowbloom.ui.LocalReduceMotion
 import com.aweagle.arrowbloom.ui.Screen
+import com.aweagle.arrowbloom.ui.design.BloomNavBar
 import com.aweagle.arrowbloom.ui.design.Comfort
 import com.aweagle.arrowbloom.ui.design.LocalComfort
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
+import com.aweagle.arrowbloom.ui.design.NavItem
 import com.aweagle.arrowbloom.ui.design.bloomSpring
 import com.aweagle.arrowbloom.ui.design.effectiveReduceMotion
 import com.aweagle.arrowbloom.ui.design.theme
-import androidx.compose.ui.unit.IntOffset
-import kotlinx.coroutines.delay
-import com.aweagle.arrowbloom.ui.screens.ArrowBottomNav
-import com.aweagle.arrowbloom.ui.screens.CalendarScreen
-import com.aweagle.arrowbloom.ui.screens.GameScreen
-import com.aweagle.arrowbloom.ui.screens.GardensScreen
-import com.aweagle.arrowbloom.ui.screens.HomeScreen
-import com.aweagle.arrowbloom.ui.screens.QuestsScreen
-import com.aweagle.arrowbloom.ui.screens.SettingsScreen
-import com.aweagle.arrowbloom.ui.screens.ShopScreen
-import com.aweagle.arrowbloom.ui.screens.ToastHost
+import com.aweagle.arrowbloom.ui.nav.AppNavHost
+import com.aweagle.arrowbloom.ui.nav.GlobalToastHost
 import com.aweagle.arrowbloom.ui.theme.ArrowBloomTheme
 import com.aweagle.arrowbloom.ui.theme.Palettes
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
@@ -163,17 +164,12 @@ private fun Root(vm: GameViewModel) {
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(state.palette.bgTop, state.palette.bgBottom))),
     ) {
-        Crossfade(targetState = state.screen, label = "screen") { screen ->
-            when (screen) {
-                Screen.HOME -> HomeScreen(state, vm, onRequestNotifications = requestNotifs)
-                Screen.GARDENS -> GardensScreen(state, vm)
-                Screen.CALENDAR -> CalendarScreen(state, vm)
-                Screen.QUESTS -> QuestsScreen(state, vm)
-                Screen.SHOP -> ShopScreen(state, vm)
-                Screen.GAME -> GameScreen(state, vm)
-                Screen.SETTINGS -> SettingsScreen(state, vm)
-            }
-        }
+        AppNavHost(
+            state = state,
+            vm = vm,
+            onRequestNotifications = requestNotifs,
+            modifier = Modifier.fillMaxSize(),
+        )
         val reduceMotion = LocalComfort.current.reduceMotion
         val animateFirstReveal = state.reveal.tabs && !state.tabsRevealedSeen && !reduceMotion
         LaunchedEffect(onHub, state.reveal.tabs, state.tabsRevealedSeen) {
@@ -182,6 +178,13 @@ private fun Root(vm: GameViewModel) {
                 vm.markRevealStageSeen("tabs")
             }
         }
+        val navItems = listOf(
+            NavItem(Screen.HOME, Icons.Filled.Home, stringResource(R.string.nav_home)),
+            NavItem(Screen.GARDENS, Icons.Filled.Explore, stringResource(R.string.nav_gardens)),
+            NavItem(Screen.CALENDAR, Icons.Filled.CalendarMonth, stringResource(R.string.nav_calendar)),
+            NavItem(Screen.QUESTS, Icons.Filled.EmojiEvents, stringResource(R.string.nav_quests), badgeCount = questBadge),
+            NavItem(Screen.SHOP, Icons.Filled.Storefront, stringResource(R.string.nav_shop)),
+        )
         AnimatedVisibility(
             visible = onHub && state.reveal.tabs,
             enter = when {
@@ -194,10 +197,12 @@ private fun Root(vm: GameViewModel) {
             exit = fadeOut(tween(120)),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            ArrowBottomNav(state.screen, state.palette.accent, questBadge, vm::selectTab)
+            BloomNavBar(
+                items = navItems,
+                selected = state.screen,
+                onSelect = vm::selectTab,
+            )
         }
-        if (onHub) {
-            ToastHost(state, vm)
-        }
+        GlobalToastHost(state, vm)
     }
 }

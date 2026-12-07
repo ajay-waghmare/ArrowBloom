@@ -189,7 +189,7 @@ fun OutcomeOverlay(outcome: Outcome, state: GameUiState, vm: GameViewModel) {
 fun FailOverlay(state: GameUiState, vm: GameViewModel) {
     val accent = state.palette.accent
     OverlayCard(onBack = { vm.goHome() }) {
-        HeartsRow(0, size = 34)
+        com.aweagle.arrowbloom.ui.design.HeartsRow(full = 0, of = 3, size = 34.dp)
         state.failPraise?.takeIf { it.isNotEmpty() }?.let { praise ->
             Spacer(Modifier.height(10.dp))
             WordArt(text = praise, maxSize = 38.dp, announce = true)

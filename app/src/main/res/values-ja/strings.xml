@@ -4,7 +4,7 @@
     <string name="journey">ジャーニー</string>
     <string name="level_n">レベル %1$d</string>
     <string name="level_of">レベル %1$d / %2$d</string>
-    <string name="level_in_garden">%1$s · %2$d/%3$d</string>
+    <string name="level_in_garden">%1$s · %2$d / %3$d</string>
     <string name="stars_collected">%1$d / %2$d</string>
     <string name="play">プレイ</string>
     <string name="continue_run">つづきから</string>
@@ -24,7 +24,7 @@
     <string name="shield_used">連続シールドを使用: 1日逃しましたが記録は続いています</string>
     <string name="stats_levels">クリアしたレベル</string>
     <string name="stats_perfect">パーフェクト</string>
-    <string name="stats_combo">最高コンボ</string>
+    <string name="stats_combo">最高チェーン</string>
     <string name="how_to_play">遊び方</string>
     <string name="garden_meadow">草原</string>
     <string name="garden_orchard">果樹園</string>
@@ -118,7 +118,7 @@
     <string name="watch_ad_hints">動画を見る · ヒント +2</string>
     <string name="buy_hint_coins">ヒント 1個 · %1$d コイン</string>
     <string name="cancel">キャンセル</string>
-    <string name="combo_chip">%1$d× コンボ</string>
+    <string name="combo_chip">チェーン ×%1$d</string>
     <string name="tier_badge">ティア %1$d</string>
     <string name="loading_board">パズルを準備中…</string>
     <string name="ad_loading_wait">動画を読み込み中…</string>
@@ -145,7 +145,7 @@
     <string name="quest_clear_levels">ステージを %1$d 個クリア</string>
     <string name="quest_escape_arrows">矢を %1$d 本咲かせる</string>
     <string name="quest_perfect_clears">パーフェクト 5★ を %1$d 回達成</string>
-    <string name="quest_reach_combo">%1$d× コンボを達成</string>
+    <string name="quest_reach_combo">%1$d チェーンを達成しよう</string>
     <string name="quest_daily_bloom">今日のデイリーブルームをクリア</string>
     <string name="ach_lvl_10">最初の芽吹き (10 ステージ)</string>
     <string name="ach_lvl_50">庭園の守り手 (50 ステージ)</string>
@@ -157,8 +157,8 @@
     <string name="ach_perf_50">完璧な策士 (5★ × 50)</string>
     <string name="ach_arrow_500">風を呼ぶ者 (矢 500本)</string>
     <string name="ach_arrow_5000">花吹雪の嵐 (矢 5,000本)</string>
-    <string name="ach_combo_10">リズムの流れ (10× コンボ)</string>
-    <string name="ach_combo_25">調和のカスケード (25× コンボ)</string>
+    <string name="ach_combo_10">リズムフロー（10チェーン）</string>
+    <string name="ach_combo_25">シンフォニーカスケード（25チェーン）</string>
     <string name="ach_streak_7">週間チャレンジャー (7日連続)</string>
     <string name="ach_streak_30">植物界の伝説 (30日連続)</string>
     <string name="shop_title">庭園アトリエ</string>
@@ -232,5 +232,9 @@
     </plurals>
     <plurals name="a11y_hints">
         <item quantity="other">ヒント %1$d 個</item>
+    </plurals>
+    <string name="a11y_chain">連続 %1$d チェーン</string>
+    <plurals name="a11y_hint_button">
+        <item quantity="other">ヒント、残り %1$d 回</item>
     </plurals>
 </resources>

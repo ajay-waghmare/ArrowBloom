@@ -1,5 +1,6 @@
 package com.aweagle.arrowbloom.ui.screens
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -85,61 +87,14 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun ArrowBottomNav(current: Screen, accent: Color, questAlertCount: Int, onSelect: (Screen) -> Unit) {
-    Surface(
-        color = SurfaceCard,
-        shadowElevation = 10.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .border(1.dp, SurfaceBorder),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NavItem(Icons.Filled.Home, stringResource(R.string.nav_home), current == Screen.HOME, accent) { onSelect(Screen.HOME) }
-            NavItem(Icons.Filled.Explore, stringResource(R.string.nav_gardens), current == Screen.GARDENS, accent) { onSelect(Screen.GARDENS) }
-            NavItem(Icons.Filled.CalendarMonth, stringResource(R.string.nav_calendar), current == Screen.CALENDAR, accent) { onSelect(Screen.CALENDAR) }
-            NavItem(Icons.Filled.EmojiEvents, stringResource(R.string.nav_quests), current == Screen.QUESTS, accent, badge = questAlertCount) { onSelect(Screen.QUESTS) }
-            NavItem(Icons.Filled.Storefront, stringResource(R.string.nav_shop), current == Screen.SHOP, accent) { onSelect(Screen.SHOP) }
-        }
-    }
-}
-
-@Composable
-private fun NavItem(icon: ImageVector, label: String, selected: Boolean, accent: Color, badge: Int = 0, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Box {
-            Icon(icon, contentDescription = label, tint = if (selected) accent else TextSecondary, modifier = Modifier.size(22.dp))
-            if (badge > 0) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).size(14.dp).background(Color(0xFFE5484D), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(badge.coerceAtMost(9).toString(), color = OnAccent, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                }
-            }
-        }
-        Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) accent else TextSecondary)
-    }
-}
-
-@Composable
-fun GardensScreen(state: GameUiState, vm: GameViewModel) {
+fun GardensScreen(
+    state: GameUiState,
+    vm: GameViewModel,
+    listState: LazyListState = rememberLazyListState(),
+) {
     val accent = state.palette.accent
     val gardens = remember { Gardens.ALL.dropLast(1) }
     val currentGardenIdx = remember(state.currentLevel) { Gardens.forLevel(state.currentLevel).index.coerceAtMost(gardens.lastIndex) }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (currentGardenIdx - 1).coerceAtLeast(0))
     val scope = rememberCoroutineScope()
     var expandedGarden by remember { mutableStateOf(currentGardenIdx) }
 
@@ -272,7 +227,11 @@ fun GardensScreen(state: GameUiState, vm: GameViewModel) {
 }
 
 @Composable
-fun CalendarScreen(state: GameUiState, vm: GameViewModel) {
+fun CalendarScreen(
+    state: GameUiState,
+    vm: GameViewModel,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     val ym = remember { YearMonth.now() }
     val today = remember { LocalDate.now() }
     val accent = Palettes.DAILY.accent
@@ -285,7 +244,7 @@ fun CalendarScreen(state: GameUiState, vm: GameViewModel) {
             .fillMaxSize()
             .statusBarsPadding()
             .padding(horizontal = 18.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.calendar_title), color = TextPrimary, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
@@ -364,7 +323,11 @@ fun CalendarScreen(state: GameUiState, vm: GameViewModel) {
 }
 
 @Composable
-fun QuestsScreen(state: GameUiState, vm: GameViewModel) {
+fun QuestsScreen(
+    state: GameUiState,
+    vm: GameViewModel,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     val context = LocalContext.current
     val accent = state.palette.accent
 
@@ -373,7 +336,7 @@ fun QuestsScreen(state: GameUiState, vm: GameViewModel) {
             .fillMaxSize()
             .statusBarsPadding()
             .padding(horizontal = 18.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.quests_title), color = TextPrimary, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
@@ -442,14 +405,18 @@ fun QuestsScreen(state: GameUiState, vm: GameViewModel) {
 }
 
 @Composable
-fun ShopScreen(state: GameUiState, vm: GameViewModel) {
+fun ShopScreen(
+    state: GameUiState,
+    vm: GameViewModel,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     val accent = state.palette.accent
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .padding(horizontal = 18.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

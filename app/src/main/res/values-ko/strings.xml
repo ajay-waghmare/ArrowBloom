@@ -4,7 +4,7 @@
     <string name="journey">여정</string>
     <string name="level_n">레벨 %1$d</string>
     <string name="level_of">레벨 %1$d / %2$d</string>
-    <string name="level_in_garden">%1$s · %2$d/%3$d</string>
+    <string name="level_in_garden">%1$s · %2$d / %3$d</string>
     <string name="stars_collected">%1$d / %2$d</string>
     <string name="play">플레이</string>
     <string name="continue_run">이어하기</string>
@@ -24,7 +24,7 @@
     <string name="shield_used">연속 보호막 사용: 하루를 놓쳤지만 기록은 지켰어요</string>
     <string name="stats_levels">클리어한 레벨</string>
     <string name="stats_perfect">퍼펙트 클리어</string>
-    <string name="stats_combo">최고 콤보</string>
+    <string name="stats_combo">최고 체인</string>
     <string name="how_to_play">게임 방법</string>
     <string name="garden_meadow">초원</string>
     <string name="garden_orchard">과수원</string>
@@ -118,7 +118,7 @@
     <string name="watch_ad_hints">광고 보기 · 힌트 +2</string>
     <string name="buy_hint_coins">힌트 1개 · %1$d 코인</string>
     <string name="cancel">취소</string>
-    <string name="combo_chip">%1$d× 콤보</string>
+    <string name="combo_chip">체인 ×%1$d</string>
     <string name="tier_badge">티어 %1$d</string>
     <string name="loading_board">퍼즐 준비 중…</string>
     <string name="ad_loading_wait">동영상 불러오는 중…</string>
@@ -145,7 +145,7 @@
     <string name="quest_clear_levels">레벨 %1$d개 완료</string>
     <string name="quest_escape_arrows">화살 %1$d개 피우기</string>
     <string name="quest_perfect_clears">퍼펙트 5★ %1$d회 달성</string>
-    <string name="quest_reach_combo">%1$d× 콤보 달성</string>
+    <string name="quest_reach_combo">%1$d 연속 체인 달성하기</string>
     <string name="quest_daily_bloom">오늘의 일일 블룸 완료</string>
     <string name="ach_lvl_10">첫 새싹 (10레벨)</string>
     <string name="ach_lvl_50">정원 지킴이 (50레벨)</string>
@@ -157,8 +157,8 @@
     <string name="ach_perf_50">완벽한 전략가 (5★ × 50)</string>
     <string name="ach_arrow_500">바람을 부르는 자 (화살 500개)</string>
     <string name="ach_arrow_5000">꽃잎 폭풍 (화살 5,000개)</string>
-    <string name="ach_combo_10">리듬의 흐름 (10× 콤보)</string>
-    <string name="ach_combo_25">심포니 연쇄 (25× 콤보)</string>
+    <string name="ach_combo_10">리듬 플로우 (10 체인)</string>
+    <string name="ach_combo_25">심포니 캐스케이드 (25 체인)</string>
     <string name="ach_streak_7">주간 개근 (7일 연속)</string>
     <string name="ach_streak_30">식물학 전설 (30일 연속)</string>
     <string name="shop_title">정원 공방</string>
@@ -232,5 +232,9 @@
     </plurals>
     <plurals name="a11y_hints">
         <item quantity="other">힌트 %1$d개</item>
+    </plurals>
+    <string name="a11y_chain">%1$d 연속 체인</string>
+    <plurals name="a11y_hint_button">
+        <item quantity="other">힌트, %1$d회 남음</item>
     </plurals>
 </resources>

@@ -4,7 +4,7 @@
     <string name="journey">Jornada</string>
     <string name="level_n">Nível %1$d</string>
     <string name="level_of">Nível %1$d de %2$d</string>
-    <string name="level_in_garden">%1$s · %2$d/%3$d</string>
+    <string name="level_in_garden">%1$s · %2$d de %3$d</string>
     <string name="stars_collected">%1$d / %2$d</string>
     <string name="play">Jogar</string>
     <string name="continue_run">Continuar</string>
@@ -26,7 +26,7 @@
     <string name="shield_used">Escudo da sequência usado: você perdeu um dia e a sequência sobreviveu</string>
     <string name="stats_levels">Níveis concluídos</string>
     <string name="stats_perfect">Limpezas perfeitas</string>
-    <string name="stats_combo">Melhor combo</string>
+    <string name="stats_combo">Melhor sequência</string>
     <string name="how_to_play">Como jogar</string>
     <string name="garden_meadow">Campo</string>
     <string name="garden_orchard">Pomar</string>
@@ -126,7 +126,7 @@
     <string name="watch_ad_hints">Ver anúncio · +2 Dicas</string>
     <string name="buy_hint_coins">1 Dica · %1$d Moedas</string>
     <string name="cancel">Cancelar</string>
-    <string name="combo_chip">Combo ×%1$d</string>
+    <string name="combo_chip">Sequência ×%1$d</string>
     <string name="tier_badge">Nível %1$d</string>
     <string name="loading_board">Preparando quebra-cabeça…</string>
     <string name="ad_loading_wait">Carregando vídeo…</string>
@@ -153,7 +153,7 @@
     <string name="quest_clear_levels">Vença %1$d fases</string>
     <string name="quest_escape_arrows">Faça florescer %1$d setas</string>
     <string name="quest_perfect_clears">Consiga %1$d vitórias perfeitas 5★</string>
-    <string name="quest_reach_combo">Alcance um combo ×%1$d</string>
+    <string name="quest_reach_combo">Alcance uma sequência de %1$d</string>
     <string name="quest_daily_bloom">Complete a Flor Diária de hoje</string>
     <string name="ach_lvl_10">Primeiro Broto (10 fases)</string>
     <string name="ach_lvl_50">Guardião do Jardim (50 fases)</string>
@@ -165,8 +165,8 @@
     <string name="ach_perf_50">Estrategista Impecável (50 × 5★)</string>
     <string name="ach_arrow_500">Chamador dos Ventos (500 setas)</string>
     <string name="ach_arrow_5000">Tempestade de Pétalas (5.000 setas)</string>
-    <string name="ach_combo_10">Ritmo Fluido (Combo 10×)</string>
-    <string name="ach_combo_25">Cascata Sinfônica (Combo 25×)</string>
+    <string name="ach_combo_10">Ritmo Fluido (sequência de 10)</string>
+    <string name="ach_combo_25">Cascata Sinfônica (sequência de 25)</string>
     <string name="ach_streak_7">Dedicado Semanal (Sequência 7 dias)</string>
     <string name="ach_streak_30">Lenda Botânica (Sequência 30 dias)</string>
     <string name="shop_title">Oficina do Jardim</string>
@@ -243,5 +243,10 @@
     <plurals name="a11y_hints">
         <item quantity="one">%1$d dica</item>
         <item quantity="other">%1$d dicas</item>
+    </plurals>
+    <string name="a11y_chain">Sequência de %1$d</string>
+    <plurals name="a11y_hint_button">
+        <item quantity="one">Dica, resta %1$d</item>
+        <item quantity="other">Dica, restam %1$d</item>
     </plurals>
 </resources>

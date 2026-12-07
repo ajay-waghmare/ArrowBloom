@@ -42,6 +42,7 @@ fun BloomChip(
     leading: (@Composable () -> Unit)? = null,
     text: String,
     popTrigger: Int = 0,
+    textContent: (@Composable (Color) -> Unit)? = null,
 ) {
     val accent = LocalGardenTheme.current.accent
     val reduceMotion = LocalComfort.current.reduceMotion
@@ -97,13 +98,17 @@ fun BloomChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) leading()
-        Text(
-            text = text,
-            color = fgColor,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.ExtraBold,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-        )
+        if (textContent != null) {
+            textContent(fgColor)
+        } else {
+            Text(
+                text = text,
+                color = fgColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+        }
     }
 }
 

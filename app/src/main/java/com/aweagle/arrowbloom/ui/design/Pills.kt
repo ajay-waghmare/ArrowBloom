@@ -427,8 +427,10 @@ fun RoundAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     badge: Int? = null,
+    badgeText: String? = null,
     glowing: Boolean = false,
     enabled: Boolean = true,
+    circleSize: Dp = 64.dp,
 ) {
     val accent = LocalGardenTheme.current.accent
     val reduceMotion = LocalComfort.current.reduceMotion
@@ -448,7 +450,7 @@ fun RoundAction(
 
     Box(
         modifier = modifier
-            .size(64.dp)
+            .size(circleSize)
             .alpha(if (enabled) 1f else 0.4f)
             .drawBehind {
                 if (glowing) {
@@ -467,7 +469,7 @@ fun RoundAction(
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(circleSize)
                 .then(
                     if (enabled) {
                         Modifier.shadow(
@@ -507,7 +509,8 @@ fun RoundAction(
             )
         }
 
-        if (badge != null) {
+        val labelBadge = badgeText ?: badge?.toString()
+        if (labelBadge != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -522,9 +525,9 @@ fun RoundAction(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = badge.toString(),
+                    text = labelBadge,
                     color = Color.White,
-                    fontSize = 14.sp,
+                    fontSize = if (badgeText != null) 12.sp else 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
