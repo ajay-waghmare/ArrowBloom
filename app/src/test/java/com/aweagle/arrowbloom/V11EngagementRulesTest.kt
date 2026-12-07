@@ -68,8 +68,9 @@ class V11EngagementRulesTest {
         assertTrue(askDay2)
         assertEquals(ReviewRules.Moment.PERFECT_CLEAR, moment)
 
-        assertTrue(NotifCardRules.shouldShowHomeCard(false, true, false, 100L, 101L, 0, 0L))
-        assertFalse(NotifCardRules.shouldShowHomeCard(true, true, false, 100L, 101L, 0, 0L))
+        assertTrue(NotifCardRules.shouldShowHomeCard(true, false, true, false, 100L, 101L, 0, 0L))
+        assertFalse(NotifCardRules.shouldShowHomeCard(true, true, true, false, 100L, 101L, 0, 0L))
+        assertFalse(NotifCardRules.shouldShowHomeCard(false, false, true, false, 100L, 101L, 0, 0L))
     }
 
     @Test fun prefs_trackHistoryStylesChestsAndEconomy() {

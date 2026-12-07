@@ -24,12 +24,14 @@ import com.aweagle.arrowbloom.data.RunMode
 import com.aweagle.arrowbloom.data.SavedRun
 import com.aweagle.arrowbloom.data.StreakRules
 import com.aweagle.arrowbloom.engagement.ClearContext
+import com.aweagle.arrowbloom.engagement.NotifAskRules
 import com.aweagle.arrowbloom.engagement.NotifCardRules
 import com.aweagle.arrowbloom.engagement.PraiseDirector
 import com.aweagle.arrowbloom.engagement.PraiseLine
 import com.aweagle.arrowbloom.engagement.QuestProgress
 import com.aweagle.arrowbloom.engagement.QuestType
 import com.aweagle.arrowbloom.engagement.Quests
+import com.aweagle.arrowbloom.engagement.ReturnGiftRules
 import com.aweagle.arrowbloom.engagement.ReviewPrompter
 import com.aweagle.arrowbloom.engagement.ReviewRules
 import com.aweagle.arrowbloom.engagement.WinBackScheduler
@@ -64,6 +66,7 @@ import com.aweagle.arrowbloom.ui.home.HeroUi
 import com.aweagle.arrowbloom.ui.home.HomeReveal
 import com.aweagle.arrowbloom.ui.home.V11PrefsMigration
 import com.aweagle.arrowbloom.ui.home.cropBoardForPreview
+import com.aweagle.arrowbloom.ui.hubs.QuestClaimRules
 import com.aweagle.arrowbloom.ui.game.GameZonesRules
 import com.aweagle.arrowbloom.ui.game.IdleGlowRules
 import com.aweagle.arrowbloom.ui.game.IdleGlowTracker
@@ -107,6 +110,7 @@ data class Outcome(
     val praiseText: String = "",
     val praiseVoiceAtMs: Long = 0L,
     val firstClearEver: Boolean = false,
+    val isRepair: Boolean = false,
 )
 
 data class GameUiState(
@@ -171,6 +175,7 @@ data class GameUiState(
     val gardenStars: Int = 0,
     val gardenMaxStars: Int = Gardens.LEVELS_PER_GARDEN * Scoring.MAX_STARS,
     val dailyHistory: Map<Long, Int> = emptyMap(),
+    val dailyShieldDays: Set<Long> = emptySet(),
     val dailyDoneToday: Boolean = false,
     val dailyStarsToday: Int = 0,
     val dailyBlockedToday: Int = 0,
@@ -179,6 +184,13 @@ data class GameUiState(
     val dailyStreak: Int = 0,
     val bestStreak: Int = 0,
     val streakShieldReady: Boolean = false,
+    val streakState: StreakRules.StreakState = StreakRules.StreakState.NONE,
+    val repairDayEpoch: Long? = null,
+    val dailyClearedOnce: Boolean = false,
+    val gardensAutoScrollSeq: Long = 0L,
+    val showNotifAskSheet: Boolean = false,
+    val reminderMinute: Int = WinBackScheduler.REMINDER_USUAL_MINUTE,
+    val usualReminderHour: Int = 19,
     val levelsCleared: Int = 0,
     val perfectClears: Int = 0,
     val bestCombo: Int = 0,
@@ -242,6 +254,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private var engine: GameEngine? = null
     private var mode: RunMode = RunMode.LEVEL
     private var dailyDate: LocalDate = LocalDate.now()
+    private var dailyRepairRun: Boolean = false
+    private var repairOfferLoggedDay: Long = -1L
     private var difficulty: Difficulty = Difficulty.EASY
     private var seq = 0L
     private var boardSeq = 0L
@@ -347,6 +361,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         inForeground = true
         music.setPlaying(true)
         recordPlayHour()
+        val today = LocalDate.now().toEpochDay()
+        val daysAway = ReturnGiftRules.daysAwayForGift(prefs.lastActiveDay, today, prefs.returnGiftDay)
+        if (daysAway != null) {
+            prefs.hintBank += ReturnGiftRules.RETURN_HINTS
+            prefs.returnGiftDay = today
+            analytics.event(Analytics.RETURN_GIFT, mapOf("days_away" to daysAway))
+            toast(getApplication<Application>().getString(R.string.return_gift_toast))
+        }
+        if (today > prefs.lastActiveDay) prefs.lastActiveDay = today
         val app = getApplication<Application>()
         val allowed = WinBackScheduler.hasSystemPermission(app)
         analytics.setUserProperty("push_ready", Analytics.flagString(prefs.notificationsOn && allowed))
@@ -390,16 +413,32 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (tab == Screen.HOME || tab == Screen.GARDENS || tab == Screen.CALENDAR || tab == Screen.QUESTS || tab == Screen.SHOP) {
             idleGlowJob?.cancel()
             saveRun()
-            _uiState.update { refreshHome(it.copy(screen = tab)).copy(hintArrowId = null, showHintOfferDialog = false, idleGlow = false) }
+            _uiState.update {
+                val base = refreshHome(it.copy(screen = tab)).copy(
+                    hintArrowId = null,
+                    showHintOfferDialog = false,
+                    idleGlow = false,
+                )
+                if (tab == Screen.GARDENS) base.copy(gardensAutoScrollSeq = base.gardensAutoScrollSeq + 1) else base
+            }
             preloadRewardedForTab(tab)
         }
     }
 
     fun goHome() {
         idleGlowJob?.cancel()
+        val closingDailyOutcome = _uiState.value.outcome?.mode == RunMode.DAILY
         saveRun()
-        _uiState.update { refreshHome(it.copy(screen = Screen.HOME)).copy(hintArrowId = null, showHintOfferDialog = false, idleGlow = false) }
+        _uiState.update {
+            refreshHome(it.copy(screen = Screen.HOME)).copy(
+                hintArrowId = null,
+                showHintOfferDialog = false,
+                outcome = null,
+                idleGlow = false,
+            )
+        }
         preloadRewardedForTab(Screen.HOME)
+        if (closingDailyOutcome) onDailyCelebrationClosed()
     }
 
     private fun preloadRewardedForTab(tab: Screen) {
@@ -465,6 +504,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startLevel(level: Int) {
+        dailyRepairRun = false
         val lvl = level.coerceAtLeast(1)
         loadJob?.cancel()
         val cached = prefetchedLevel?.takeIf { it.first == lvl }
@@ -483,7 +523,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun startDaily(date: LocalDate = LocalDate.now()) {
+    fun startDaily(date: LocalDate = LocalDate.now(), repair: Boolean = false) {
+        dailyRepairRun = repair
         loadJob?.cancel()
         _uiState.update { it.copy(isLoadingBoard = true, screen = Screen.GAME, outcome = null, failed = false) }
         loadJob = viewModelScope.launch {
@@ -862,32 +903,59 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             analytics.event(Analytics.LEVEL_COMPLETE, mapOf("level" to level, "stars" to stars, "blocked" to e.blockedTaps, "revives" to e.revivesUsed))
             Outcome(RunMode.LEVEL, level, stars, e.blockedTaps, e.hintsUsed, newBest, coinsEarned = coinsEarned)
         } else {
+            val todayDate = LocalDate.now()
+            val todayEpoch = todayDate.toEpochDay()
             val dayEpoch = dailyDate.toEpochDay()
             prefs.recordDailyHistory(dayEpoch, stars)
+            prefs.dailyClearedOnce = true
             bumpQuestProgress(QuestType.DAILY_BLOOM, 1, add = false)
-            val isToday = dailyDate == LocalDate.now()
-            val advanced = if (isToday) StreakRules.advance(prefs.lastDailyDay, dayEpoch, prefs.dailyStreak, prefs.streakShieldUsed) else null
+            val isToday = dailyDate == todayDate
+            val isRepairClear = dailyRepairRun &&
+                dayEpoch == todayEpoch - 1L &&
+                StreakRules.state(
+                    lastDay = prefs.lastDailyDay,
+                    today = todayEpoch,
+                    streak = prefs.dailyStreak,
+                    shieldUsed = prefs.streakShieldUsed,
+                    repairUsedForDay = prefs.streakRepairDay,
+                ) == StreakRules.StreakState.REPAIRABLE
             var usedShield = false
-            if (advanced != null) {
-                prefs.dailyStreak = advanced.streak
-                if (advanced.resetShield) prefs.streakShieldUsed = false
-                if (advanced.usedShield) prefs.streakShieldUsed = true
-                usedShield = advanced.usedShield
-                if (advanced.streak > prefs.bestStreak) prefs.bestStreak = advanced.streak
+            var advancedForMilestone: StreakRules.Outcome? = null
+
+            if (isRepairClear) {
+                val rep = StreakRules.repair(prefs.lastDailyDay, todayEpoch, prefs.dailyStreak)
+                prefs.dailyStreak = rep.streak
                 prefs.lastDailyDay = dayEpoch
-                prefs.dailyStars = stars
-                prefs.dailyBlockedTaps = e.blockedTaps
-                prefs.dailyHints = e.hintsUsed
-                if (advanced.streak in PraiseDirector.STREAK_MILESTONES) {
-                    streakMilestone = advanced.streak
-                    music.flameWhoosh()
-                    feedback.tick()
+                prefs.streakRepairDay = dayEpoch
+                if (rep.streak > prefs.bestStreak) prefs.bestStreak = rep.streak
+                analytics.event(Analytics.STREAK_REPAIRED, mapOf("streak" to rep.streak))
+            } else {
+                val advanced = if (isToday) StreakRules.advance(prefs.lastDailyDay, dayEpoch, prefs.dailyStreak, prefs.streakShieldUsed) else null
+                advancedForMilestone = advanced
+                if (advanced != null) {
+                    prefs.dailyStreak = advanced.streak
+                    if (advanced.resetShield) prefs.streakShieldUsed = false
+                    if (advanced.usedShield) {
+                        prefs.streakShieldUsed = true
+                        prefs.recordDailyShieldDay(dayEpoch - 1L)
+                    }
+                    usedShield = advanced.usedShield
+                    if (advanced.streak > prefs.bestStreak) prefs.bestStreak = advanced.streak
+                    prefs.lastDailyDay = dayEpoch
+                    prefs.dailyStars = stars
+                    prefs.dailyBlockedTaps = e.blockedTaps
+                    prefs.dailyHints = e.hintsUsed
+                    if (advanced.streak in PraiseDirector.STREAK_MILESTONES) {
+                        streakMilestone = advanced.streak
+                        music.flameWhoosh()
+                        feedback.tick()
+                    }
+                    analytics.event(Analytics.STREAK_CLAIMED, mapOf("streak" to advanced.streak))
+                } else if (isToday && stars > prefs.dailyStars) {
+                    prefs.dailyStars = stars
+                    prefs.dailyBlockedTaps = e.blockedTaps
+                    prefs.dailyHints = e.hintsUsed
                 }
-                analytics.event(Analytics.STREAK_CLAIMED, mapOf("streak" to advanced.streak))
-            } else if (isToday && stars > prefs.dailyStars) {
-                prefs.dailyStars = stars
-                prefs.dailyBlockedTaps = e.blockedTaps
-                prefs.dailyHints = e.hintsUsed
             }
             val number = DailyBloom.numberFor(dailyDate)
             analytics.event(Analytics.DAILY_COMPLETE, mapOf("number" to number, "stars" to stars))
@@ -897,12 +965,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 stars = stars,
                 heartsLost = e.blockedTaps,
                 hintsUsed = e.hintsUsed,
-                isNewBest = advanced != null,
+                isNewBest = advancedForMilestone != null || isRepairClear,
                 coinsEarned = coinsEarned,
                 dailyNumber = number,
                 streak = prefs.dailyStreak,
                 usedShield = usedShield,
-                shareText = DailyBloom.shareText(number, stars, e.totalArrowsCount, e.blockedTaps, e.hintsUsed, BuildConfig.STORE_URL),
+                shareText = DailyBloom.shareText(
+                    number = number,
+                    stars = stars,
+                    arrows = e.totalArrowsCount,
+                    blockedTaps = e.blockedTaps,
+                    hintsUsed = e.hintsUsed,
+                    storeUrl = BuildConfig.STORE_URL,
+                    streak = prefs.dailyStreak,
+                ),
+                isRepair = isRepairClear,
             )
         }
 
@@ -1146,6 +1223,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             prefs.questEpochDay = today
             prefs.questProgressCsv = "0,0,0"
             prefs.questClaimedMask = 0
+            prefs.questNotifiedMask = 0
         }
         return today
     }
@@ -1155,13 +1233,48 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val defs = Quests.forDay(today)
         val cur = parseQuestProgress().toMutableList()
         var changed = false
+        val app = getApplication<Application>()
+        var notifiedMask = prefs.questNotifiedMask
         defs.forEachIndexed { idx, q ->
             if (q.type == type) {
-                cur[idx] = if (add) cur[idx] + delta else maxOf(cur[idx], delta)
+                val updated = if (add) cur[idx] + delta else maxOf(cur[idx], delta)
+                cur[idx] = updated
                 changed = true
+                val bit = 1 shl idx
+                if (updated >= q.target && (notifiedMask and bit) == 0 && (prefs.questClaimedMask and bit) == 0) {
+                    notifiedMask = notifiedMask or bit
+                    music.coinTick()
+                    toast(app.getString(R.string.quest_done_toast, q.describe(app)))
+                }
             }
         }
+        if (notifiedMask != prefs.questNotifiedMask) prefs.questNotifiedMask = notifiedMask
         if (changed) prefs.questProgressCsv = cur.joinToString(",")
+    }
+
+    fun claimAllQuests() {
+        val today = ensureQuestDay()
+        val defs = Quests.forDay(today)
+        val prog = parseQuestProgress()
+        val mask = prefs.questClaimedMask
+        val states = defs.mapIndexed { idx, q ->
+            QuestProgress(q, prog.getOrElse(idx) { 0 }, (mask and (1 shl idx)) != 0)
+        }
+        val summary = QuestClaimRules.claimAllSummary(states, mask)
+        if (summary.claimedIndices.isEmpty()) return
+        prefs.questClaimedMask = summary.nextClaimedMask
+        prefs.coins += summary.totalCoins
+        prefs.hintBank += summary.totalHints
+        music.chestPop()
+        feedback.complete()
+        analytics.event(Analytics.QUEST_CLAIM_ALL, mapOf("count" to summary.claimedIndices.size))
+        _uiState.update { refreshHome(it) }
+        val app = getApplication<Application>()
+        if (summary.totalHints > 0) {
+            toast(app.getString(R.string.chest_claimed, summary.totalCoins, summary.totalHints))
+        } else {
+            toast(app.getString(R.string.coins_added, summary.totalCoins))
+        }
     }
 
     private fun parseQuestProgress(): List<Int> {
@@ -1211,6 +1324,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         analytics.event(Analytics.ACHIEVEMENT_CLAIMED, mapOf("id" to id))
         _uiState.update { refreshHome(it) }
         toast(getApplication<Application>().getString(R.string.chest_claimed, def.rewardCoins, def.rewardHints))
+    }
+
+    fun onShopPreview(style: ArrowStyle) {
+        analytics.event(Analytics.SHOP_PREVIEW, mapOf("style" to style.id))
+    }
+
+    fun restorePurchases() {
+        feedback.tap()
+        billingHost.restore { count ->
+            refreshStoreAndHub()
+            val app = getApplication<Application>()
+            toast(app.getString(if (count > 0) R.string.restore_done else R.string.restore_none))
+        }
     }
 
     fun selectOrUnlockStyle(style: ArrowStyle) {
@@ -1339,9 +1465,73 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onNotifPermissionResult(granted: Boolean) {
         prefs.notificationsOn = granted
+        val wasFromAskSheet = _uiState.value.showNotifAskSheet
+        if (wasFromAskSheet) {
+            analytics.event(Analytics.NOTIF_ASK, mapOf("result" to if (granted) "granted" else "denied"))
+        }
         analytics.event(Analytics.NOTIFICATION_PERMISSION, mapOf("granted" to granted))
         WinBackScheduler.reschedule(getApplication(), prefs, analytics)
-        _uiState.update { refreshHome(it).copy(notificationsOn = granted, systemNotificationsAllowed = granted, showNotifCard = false) }
+        _uiState.update {
+            refreshHome(it).copy(
+                notificationsOn = granted,
+                systemNotificationsAllowed = granted,
+                showNotifCard = false,
+                showNotifAskSheet = false,
+            )
+        }
+    }
+
+    fun onDailyCelebrationClosed() {
+        val today = LocalDate.now().toEpochDay()
+        val hasPerm = WinBackScheduler.hasSystemPermission(getApplication())
+        if (NotifAskRules.shouldShow(
+                dailyClearedOnce = prefs.dailyClearedOnce,
+                hasPermission = hasPerm,
+                reminderMinute = prefs.reminderMinute,
+                askCount = prefs.notifAskCount,
+                lastAskDay = prefs.notifAskLastDay,
+                today = today,
+            )
+        ) {
+            prefs.notifAskCount += 1
+            prefs.notifAskLastDay = today
+            analytics.event(Analytics.NOTIF_ASK, mapOf("result" to "shown"))
+            _uiState.update { it.copy(showNotifAskSheet = true) }
+        }
+    }
+
+    fun confirmNotifAsk(requestSystemPerm: () -> Unit) {
+        feedback.tap()
+        analytics.event(Analytics.NOTIF_ASK, mapOf("result" to "yes"))
+        prefs.notificationsOn = true
+        _uiState.update { it.copy(showNotifAskSheet = false) }
+        requestSystemPerm()
+    }
+
+    fun dismissNotifAsk() {
+        feedback.tap()
+        analytics.event(Analytics.NOTIF_ASK, mapOf("result" to "no"))
+        _uiState.update { it.copy(showNotifAskSheet = false) }
+    }
+
+    fun setReminderTime(minute: Int) {
+        prefs.reminderMinute = minute
+        val enabled = minute != WinBackScheduler.REMINDER_OFF_MINUTE
+        prefs.notificationsOn = enabled
+        feedback.tap()
+        analytics.event(Analytics.REMINDER_TIME_SET, mapOf("minute" to minute))
+        WinBackScheduler.reschedule(getApplication(), prefs, analytics)
+        _uiState.update {
+            refreshHome(it).copy(
+                notificationsOn = prefs.notificationsOn,
+                reminderMinute = prefs.reminderMinute,
+                systemNotificationsAllowed = WinBackScheduler.hasSystemPermission(getApplication()),
+            )
+        }
+    }
+
+    fun onReminderOpened(kind: String) {
+        analytics.event(Analytics.REMINDER_OPENED, mapOf("kind" to kind))
     }
 
     fun toggleNotifications() {
@@ -1526,6 +1716,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val gardenStars = if (garden.isEndless) 0 else (garden.firstLevel..garden.lastLevel).sumOf { stars[it] ?: 0 }
         val dailyDone = prefs.lastDailyDay == today
         val streak = StreakRules.current(prefs.lastDailyDay, today, prefs.dailyStreak, prefs.streakShieldUsed)
+        val streakState = StreakRules.state(prefs.lastDailyDay, today, prefs.dailyStreak, prefs.streakShieldUsed, prefs.streakRepairDay)
+        val repairDayEpoch = if (streakState == StreakRules.StreakState.REPAIRABLE) today - 1L else null
+        if (streakState == StreakRules.StreakState.REPAIRABLE && repairOfferLoggedDay != today) {
+            repairOfferLoggedDay = today
+            analytics.event(Analytics.STREAK_REPAIR_OFFERED, mapOf("streak" to prefs.dailyStreak))
+        }
 
         val questDefs = Quests.forDay(questDay)
         val questProg = parseQuestProgress()
@@ -1551,6 +1747,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
         val hasSysNotif = WinBackScheduler.hasSystemPermission(getApplication())
         val showNotif = NotifCardRules.shouldShowHomeCard(
+            dailyClearedOnce = prefs.dailyClearedOnce,
             hasPermission = hasSysNotif,
             notificationsOn = prefs.notificationsOn,
             dismissed = prefs.notifCardDismissed,
@@ -1613,6 +1810,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             gardenMaxStars = if (garden.isEndless) 0 else garden.levelCount * Scoring.MAX_STARS,
             palette = if (s.screen == Screen.GAME) s.palette else Palettes.forGarden(garden.index),
             dailyHistory = prefs.dailyHistory(),
+            dailyShieldDays = prefs.dailyShieldDays(),
             dailyNumber = if (s.screen == Screen.GAME && s.mode == RunMode.DAILY) s.dailyNumber else DailyBloom.numberFor(todayDate),
             dailyDoneToday = dailyDone,
             dailyStarsToday = if (dailyDone) prefs.dailyStars else 0,
@@ -1622,6 +1820,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             dailyStreak = streak,
             bestStreak = prefs.bestStreak,
             streakShieldReady = StreakRules.shieldAvailable(streak, prefs.streakShieldUsed),
+            streakState = streakState,
+            repairDayEpoch = repairDayEpoch,
+            dailyClearedOnce = prefs.dailyClearedOnce,
+            reminderMinute = prefs.reminderMinute,
+            usualReminderHour = WinBackScheduler.usualHour(prefs.playHoursCsv),
             levelsCleared = prefs.levelsCleared,
             perfectClears = prefs.perfectClears,
             bestCombo = prefs.bestCombo,

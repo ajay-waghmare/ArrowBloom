@@ -34,9 +34,13 @@ import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.StarRate
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,22 +57,26 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.aweagle.arrowbloom.BuildConfig
 import com.aweagle.arrowbloom.R
+import com.aweagle.arrowbloom.engagement.WinBackScheduler
 import com.aweagle.arrowbloom.ui.GameUiState
 import com.aweagle.arrowbloom.ui.GameViewModel
 import com.aweagle.arrowbloom.ui.IconButton
 import com.aweagle.arrowbloom.ui.design.BloomToggle
+import com.aweagle.arrowbloom.ui.design.GhostButton
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.SettingsRow
 import com.aweagle.arrowbloom.ui.design.bloomTouchTarget
 import com.aweagle.arrowbloom.ui.design.gardenScreenGround
+import com.aweagle.arrowbloom.ui.design.theme
+import com.aweagle.arrowbloom.ui.hubs.QuestClaimRules
 import com.aweagle.arrowbloom.ui.theme.AccentError
 import com.aweagle.arrowbloom.ui.theme.ArrowBloomTheme
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.Palettes
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
-import com.aweagle.arrowbloom.ui.design.theme
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: GameUiState,
@@ -77,6 +85,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showHowTo by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         SettingsContent(
@@ -93,7 +102,8 @@ fun SettingsScreen(
                 if (!state.systemNotificationsAllowed) {
                     openAppNotificationSettings(context)
                 } else {
-                    vm.toggleNotifications()
+                    vm.feedback.tap()
+                    showTimePicker = true
                 }
             },
             onOpenBlockedNotifSettings = { openAppNotificationSettings(context) },
@@ -130,6 +140,36 @@ fun SettingsScreen(
             },
         )
         if (showHowTo) HowToPlayDialog(onDismiss = { showHowTo = false })
+        if (showTimePicker) {
+            val initH = if (state.reminderMinute >= 0) (state.reminderMinute / 60).coerceIn(0, 23) else state.usualReminderHour.coerceIn(0, 23)
+            val initM = if (state.reminderMinute >= 0) (state.reminderMinute % 60).coerceIn(0, 59) else 0
+            val pickerState = rememberTimePickerState(initialHour = initH, initialMinute = initM)
+            AlertDialog(
+                onDismissRequest = { showTimePicker = false },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            vm.setReminderTime(pickerState.hour * 60 + pickerState.minute)
+                            showTimePicker = false
+                        },
+                    ) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    GhostButton(
+                        text = stringResource(R.string.settings_reminder_off),
+                        onClick = {
+                            vm.setReminderTime(WinBackScheduler.REMINDER_OFF_MINUTE)
+                            showTimePicker = false
+                        },
+                    )
+                },
+                text = {
+                    TimePicker(state = pickerState)
+                },
+            )
+        }
     }
 }
 
@@ -258,13 +298,19 @@ private fun SettingsContent(
 
             Spacer(Modifier.height(18.dp))
             SectionLabel(stringResource(R.string.section_reminders), theme.accent)
-            val remindersActive = state.notificationsOn && state.systemNotificationsAllowed
+            val remindersActive = state.notificationsOn && state.systemNotificationsAllowed && state.reminderMinute != WinBackScheduler.REMINDER_OFF_MINUTE
+            val reminderValue = if (!remindersActive) {
+                stringResource(R.string.settings_reminder_off)
+            } else {
+                val h = if (state.reminderMinute >= 0) (state.reminderMinute / 60).coerceIn(0, 23) else state.usualReminderHour.coerceIn(0, 23)
+                val m = if (state.reminderMinute >= 0) (state.reminderMinute % 60).coerceIn(0, 59) else 0
+                QuestClaimRules.formatTime(h, m, locale)
+            }
             SettingsRow(
                 icon = Icons.Filled.Notifications,
                 label = stringResource(R.string.daily_reminders),
-                trailing = { BloomToggle(checked = remindersActive, onCheckedChange = null) },
+                value = reminderValue,
                 onClick = onReminderClick,
-                toggleChecked = remindersActive,
             )
             if (!state.systemNotificationsAllowed) {
                 Box(

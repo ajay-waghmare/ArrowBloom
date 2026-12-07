@@ -20,13 +20,13 @@ import com.aweagle.arrowbloom.ui.GameUiState
 import com.aweagle.arrowbloom.ui.GameViewModel
 import com.aweagle.arrowbloom.ui.Screen
 import com.aweagle.arrowbloom.ui.design.LocalComfort
-import com.aweagle.arrowbloom.ui.screens.CalendarScreen
+import com.aweagle.arrowbloom.ui.hubs.CalendarScreen
+import com.aweagle.arrowbloom.ui.hubs.GardensScreen
+import com.aweagle.arrowbloom.ui.hubs.QuestsScreen
+import com.aweagle.arrowbloom.ui.hubs.ShopScreen
 import com.aweagle.arrowbloom.ui.screens.GameScreen
-import com.aweagle.arrowbloom.ui.screens.GardensScreen
 import com.aweagle.arrowbloom.ui.screens.HomeScreen
-import com.aweagle.arrowbloom.ui.screens.QuestsScreen
 import com.aweagle.arrowbloom.ui.screens.SettingsScreen
-import com.aweagle.arrowbloom.ui.screens.ShopScreen
 
 /**
  * Top-level directional navigation host with hoisted saveable scroll states for every hub and

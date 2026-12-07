@@ -5,11 +5,14 @@ package com.aweagle.arrowbloom.data
  *
  * A day counts when the Daily Bloom is completed. Once a streak reaches [SHIELD_MIN_STREAK],
  * one missed day is forgiven; the shield is spent on use and comes back only after the streak
- * resets and climbs to the threshold again.
+ * resets and climbs to the threshold again. Below [SHIELD_MIN_STREAK] (or when the shield is
+ * spent), a single missed day can still be repaired by clearing yesterday before local midnight.
  */
 object StreakRules {
 
     const val SHIELD_MIN_STREAK = 7
+
+    enum class StreakState { NONE, ACTIVE, SHIELDED, REPAIRABLE, BROKEN }
 
     data class Outcome(val streak: Int, val usedShield: Boolean, val resetShield: Boolean)
 
@@ -38,5 +41,31 @@ object StreakRules {
             gap == 2L && shieldAvailable(streak, shieldUsed) -> streak
             else -> 0
         }
+    }
+
+    /** Where the streak stands today before anything is played (S6 §3.5). */
+    fun state(
+        lastDay: Long,
+        today: Long,
+        streak: Int,
+        shieldUsed: Boolean,
+        repairUsedForDay: Long,
+    ): StreakState {
+        if (lastDay < 0 || streak <= 0) return StreakState.NONE
+        val gap = today - lastDay
+        return when {
+            gap <= 1L -> StreakState.ACTIVE
+            gap == 2L && shieldAvailable(streak, shieldUsed) -> StreakState.SHIELDED
+            gap == 2L && repairUsedForDay != today - 1L -> StreakState.REPAIRABLE
+            else -> StreakState.BROKEN
+        }
+    }
+
+    /** Clearing yesterday's board today keeps the streak: yesterday counts, then today can count too. */
+    fun repair(lastDay: Long, today: Long, streak: Int): Outcome {
+        if (lastDay < 0 || streak <= 0 || today - lastDay != 2L) {
+            return Outcome(streak = 1, usedShield = false, resetShield = true)
+        }
+        return Outcome(streak = streak + 1, usedShield = false, resetShield = false)
     }
 }

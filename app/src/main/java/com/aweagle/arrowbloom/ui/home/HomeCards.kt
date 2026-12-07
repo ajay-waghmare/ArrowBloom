@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.aweagle.arrowbloom.BuildConfig
 import com.aweagle.arrowbloom.R
 import com.aweagle.arrowbloom.data.RunMode
+import com.aweagle.arrowbloom.data.StreakRules
 import com.aweagle.arrowbloom.engagement.Quests
 import com.aweagle.arrowbloom.ui.GameUiState
 import com.aweagle.arrowbloom.ui.GameViewModel
@@ -361,7 +362,11 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                                 modifier = Modifier.size(22.dp),
                             )
                             Text(
-                                text = stringResource(R.string.streak_start),
+                                text = if (state.streakState == StreakRules.StreakState.REPAIRABLE) {
+                                    stringResource(R.string.streak_repair_line)
+                                } else {
+                                    stringResource(R.string.streak_start)
+                                },
                                 color = TextSecondary,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,

@@ -161,6 +161,20 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         }
     }
 
+    var dailyShieldDaysCsv: String
+        get() = sp.getString(KEY_DAILY_SHIELD_DAYS, "") ?: ""
+        set(value) = sp.edit { putString(KEY_DAILY_SHIELD_DAYS, value) }
+
+    fun dailyShieldDays(): Set<Long> =
+        dailyShieldDaysCsv.split(",").mapNotNull { it.trim().toLongOrNull() }.toSet()
+
+    fun recordDailyShieldDay(epochDay: Long) {
+        val days = dailyShieldDays().toMutableSet()
+        if (days.add(epochDay)) {
+            dailyShieldDaysCsv = days.sorted().joinToString(",")
+        }
+    }
+
     // ----- Daily Quests, Lucky Chest & Achievements --------------------------
 
     var questEpochDay: Long
@@ -318,6 +332,38 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean(KEY_UI_V11_MIGRATED, false)
         set(value) = sp.edit { putBoolean(KEY_UI_V11_MIGRATED, value) }
 
+    var reminderMinute: Int
+        get() = sp.getInt(KEY_REMINDER_MINUTE, -1)
+        set(value) = sp.edit { putInt(KEY_REMINDER_MINUTE, value) }
+
+    var streakRepairDay: Long
+        get() = sp.getLong(KEY_STREAK_REPAIR_DAY, -1L)
+        set(value) = sp.edit { putLong(KEY_STREAK_REPAIR_DAY, value) }
+
+    var dailyClearedOnce: Boolean
+        get() = sp.getBoolean(KEY_DAILY_CLEARED_ONCE, false)
+        set(value) = sp.edit { putBoolean(KEY_DAILY_CLEARED_ONCE, value) }
+
+    var notifAskCount: Int
+        get() = sp.getInt(KEY_NOTIF_ASK_COUNT, 0)
+        set(value) = sp.edit { putInt(KEY_NOTIF_ASK_COUNT, value.coerceAtLeast(0)) }
+
+    var notifAskLastDay: Long
+        get() = sp.getLong(KEY_NOTIF_ASK_LAST_DAY, 0L)
+        set(value) = sp.edit { putLong(KEY_NOTIF_ASK_LAST_DAY, value.coerceAtLeast(0L)) }
+
+    var lastActiveDay: Long
+        get() = sp.getLong(KEY_LAST_ACTIVE_DAY, 0L)
+        set(value) = sp.edit { putLong(KEY_LAST_ACTIVE_DAY, value.coerceAtLeast(0L)) }
+
+    var returnGiftDay: Long
+        get() = sp.getLong(KEY_RETURN_GIFT_DAY, 0L)
+        set(value) = sp.edit { putLong(KEY_RETURN_GIFT_DAY, value.coerceAtLeast(0L)) }
+
+    var questNotifiedMask: Int
+        get() = sp.getInt(KEY_QUEST_NOTIFIED_MASK, 0)
+        set(value) = sp.edit { putInt(KEY_QUEST_NOTIFIED_MASK, value.coerceAtLeast(0)) }
+
     /** Faint cell grid behind the arrows (the # button on the game screen). */
     var gridOn: Boolean
         get() = sp.getBoolean(KEY_GRID, false)
@@ -398,5 +444,14 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_TABS_REVEALED_SEEN = "tabs_revealed_seen"
         private const val KEY_CARDS_REVEALED_SEEN = "cards_revealed_seen"
         private const val KEY_UI_V11_MIGRATED = "ui_v11_migrated"
+        private const val KEY_DAILY_SHIELD_DAYS = "daily_shield_days"
+        private const val KEY_REMINDER_MINUTE = "reminder_minute"
+        private const val KEY_STREAK_REPAIR_DAY = "streak_repair_day"
+        private const val KEY_DAILY_CLEARED_ONCE = "daily_cleared_once"
+        private const val KEY_NOTIF_ASK_COUNT = "notif_ask_count"
+        private const val KEY_NOTIF_ASK_LAST_DAY = "notif_ask_last_day"
+        private const val KEY_LAST_ACTIVE_DAY = "last_active_day"
+        private const val KEY_RETURN_GIFT_DAY = "return_gift_day"
+        private const val KEY_QUEST_NOTIFIED_MASK = "quest_notified_mask"
     }
 }

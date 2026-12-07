@@ -64,6 +64,13 @@ interface Analytics {
         const val HERO_BOARD_TAP = "hero_board_tap"
         const val HOME_REVEAL = "home_reveal"
         const val IDLE_GLOW_SHOWN = "idle_glow_shown"
+        const val STREAK_REPAIR_OFFERED = "streak_repair_offered"
+        const val STREAK_REPAIRED = "streak_repaired"
+        const val NOTIF_ASK = "notif_ask"
+        const val REMINDER_TIME_SET = "reminder_time_set"
+        const val RETURN_GIFT = "return_gift"
+        const val QUEST_CLAIM_ALL = "quest_claim_all"
+        const val SHOP_PREVIEW = "shop_preview"
 
         fun create(context: Context): Analytics =
             if (BuildConfig.ANALYTICS_ENABLED && hasFirebase(context)) FirebaseAnalyticsHost(context) else NoOpAnalytics

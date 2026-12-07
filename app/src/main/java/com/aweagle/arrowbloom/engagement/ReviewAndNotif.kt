@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.aweagle.arrowbloom.MainActivity
 import com.aweagle.arrowbloom.R
 import com.aweagle.arrowbloom.analytics.Analytics
+import com.aweagle.arrowbloom.daily.DailyBloom
 import com.aweagle.arrowbloom.data.Prefs
 import com.google.android.play.core.review.ReviewManagerFactory
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -57,11 +58,10 @@ object ReviewRules {
         if (firstOpenDay <= 0L || today <= firstOpenDay) return false to null
         if (lastPromptDay > 0L && (today - lastPromptDay) < minDays.coerceAtLeast(1L)) return false to null
         if (gamesPlayed < 3) return false to null
+        if (!levelWon || !perfectClear) return false to null
         return when {
-            perfectClear && levelId >= 2 -> true to Moment.PERFECT_CLEAR
-            levelWon && levelId >= 2 -> true to Moment.LEVEL_WIN
             dailyWon -> true to Moment.DAILY_BLOOM
-            gamesPlayed >= 5 && levelWon -> true to Moment.RETURNING_MILESTONE
+            levelId >= 2 -> true to Moment.PERFECT_CLEAR
             else -> false to null
         }
     }
@@ -152,6 +152,7 @@ class ReviewPrompter(private val context: Context) {
 
 object NotifCardRules {
     fun shouldShowHomeCard(
+        dailyClearedOnce: Boolean,
         hasPermission: Boolean,
         notificationsOn: Boolean,
         dismissed: Boolean,
@@ -160,11 +161,44 @@ object NotifCardRules {
         shownCount: Int,
         lastCardDay: Long,
     ): Boolean {
+        if (!dailyClearedOnce) return false
         if (hasPermission || !notificationsOn || dismissed) return false
         if (firstOpenDay <= 0L || today <= firstOpenDay) return false
         if (shownCount >= 3) return false
         if (lastCardDay > 0L && (today - lastCardDay) < 2L) return false
         return true
+    }
+}
+
+object NotifAskRules {
+    const val MAX_ASKS = 3
+    const val MIN_GAP_DAYS = 7L
+
+    fun shouldShow(
+        dailyClearedOnce: Boolean,
+        hasPermission: Boolean,
+        reminderMinute: Int,
+        askCount: Int,
+        lastAskDay: Long,
+        today: Long,
+    ): Boolean {
+        if (!dailyClearedOnce || hasPermission) return false
+        if (reminderMinute == WinBackScheduler.REMINDER_OFF_MINUTE) return false
+        if (askCount >= MAX_ASKS) return false
+        if (lastAskDay > 0L && (today - lastAskDay) < MIN_GAP_DAYS) return false
+        return true
+    }
+}
+
+object ReturnGiftRules {
+    const val MIN_DAYS_AWAY = 3L
+    const val RETURN_HINTS = 1
+
+    fun daysAwayForGift(lastActiveDay: Long, today: Long, returnGiftDay: Long): Int? {
+        if (lastActiveDay <= 0L || today <= lastActiveDay) return null
+        val diff = today - lastActiveDay
+        if (diff < MIN_DAYS_AWAY || returnGiftDay == today) return null
+        return diff.toInt()
     }
 }
 
@@ -198,6 +232,7 @@ data class PlannedNotice(
     val titleRes: Int,
     val textRes: Int,
     val streakArg: Int = 0,
+    val dailyNumberArg: Int = 0,
     val variant: String = "A",
 ) {
     enum class Kind(val requestCode: Int) { DAILY_CHALLENGE(2001), STREAK_GUARD(2002), WIN_BACK(2003) }
@@ -205,6 +240,8 @@ data class PlannedNotice(
 
 object WinBackScheduler {
     private const val DEFAULT_HOUR = 19
+    const val REMINDER_USUAL_MINUTE = -1
+    const val REMINDER_OFF_MINUTE = -2
 
     fun hasSystemPermission(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
@@ -221,51 +258,85 @@ object WinBackScheduler {
         return freq.maxByOrNull { it.value }?.key ?: DEFAULT_HOUR
     }
 
+    fun resolvedTime(reminderMinute: Int, playHoursCsv: String): Pair<Int, Int>? {
+        if (reminderMinute == REMINDER_OFF_MINUTE) return null
+        return if (reminderMinute in 0 until 24 * 60) {
+            (reminderMinute / 60) to (reminderMinute % 60)
+        } else {
+            usualHour(playHoursCsv) to 0
+        }
+    }
+
+    fun plan(
+        notificationsOn: Boolean,
+        hasPermission: Boolean,
+        reminderMinute: Int,
+        playHoursCsv: String,
+        dailyStreak: Int,
+        lastDailyDay: Long,
+        reminderVariant: String = "A",
+        nowMs: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<PlannedNotice> {
+        if (!notificationsOn || !hasPermission) return emptyList()
+        val (hour, minute) = resolvedTime(reminderMinute, playHoursCsv) ?: return emptyList()
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val tomorrow = today.plusDays(1)
+        val winBackDay = today.plusDays(3)
+        val tomorrowAt = tomorrow.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+        val winBackAt = winBackDay.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+        val tomorrowDailyNumber = DailyBloom.numberFor(tomorrow)
+
+        val nextNotice = if (dailyStreak >= 3 && lastDailyDay == today.toEpochDay()) {
+            PlannedNotice(
+                kind = PlannedNotice.Kind.STREAK_GUARD,
+                triggerAtMillis = tomorrowAt,
+                titleRes = R.string.notif_streak_title,
+                textRes = R.string.notif_streak_text,
+                streakArg = dailyStreak,
+                dailyNumberArg = tomorrowDailyNumber,
+                variant = reminderVariant,
+            )
+        } else {
+            PlannedNotice(
+                kind = PlannedNotice.Kind.DAILY_CHALLENGE,
+                triggerAtMillis = tomorrowAt,
+                titleRes = R.string.notif_daily_title,
+                textRes = if (dailyStreak >= 2) R.string.notif_daily_text_streak else R.string.notif_daily_text,
+                streakArg = dailyStreak,
+                dailyNumberArg = tomorrowDailyNumber,
+                variant = reminderVariant,
+            )
+        }
+
+        val winBack = PlannedNotice(
+            kind = PlannedNotice.Kind.WIN_BACK,
+            triggerAtMillis = winBackAt,
+            titleRes = R.string.notif_winback_title,
+            textRes = R.string.notif_winback_text,
+            dailyNumberArg = DailyBloom.numberFor(winBackDay),
+            variant = reminderVariant,
+        )
+
+        return listOf(nextNotice, winBack)
+    }
+
     fun reschedule(context: Context, prefs: Prefs, analytics: Analytics? = null, nowMs: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         NotificationChannels.ensureAll(app)
         cancelAll(app)
-        if (!prefs.notificationsOn || !hasSystemPermission(app)) return
-
-        val zone = ZoneId.systemDefault()
-        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
-        val hour = usualHour(prefs.playHoursCsv)
-        val tomorrowAt = today.plusDays(1).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
-        val winBackAt = today.plusDays(2).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
-
-        val notices = buildList {
-            if (prefs.dailyStreak >= 2 && prefs.lastDailyDay == today.toEpochDay()) {
-                add(
-                    PlannedNotice(
-                        kind = PlannedNotice.Kind.STREAK_GUARD,
-                        triggerAtMillis = tomorrowAt,
-                        titleRes = R.string.notif_streak_title,
-                        textRes = R.string.notif_streak_text,
-                        streakArg = prefs.dailyStreak,
-                        variant = prefs.lastReminderVariant,
-                    )
-                )
-            } else {
-                add(
-                    PlannedNotice(
-                        kind = PlannedNotice.Kind.DAILY_CHALLENGE,
-                        triggerAtMillis = tomorrowAt,
-                        titleRes = R.string.notif_daily_title,
-                        textRes = R.string.notif_daily_text,
-                        variant = prefs.lastReminderVariant,
-                    )
-                )
-            }
-            add(
-                PlannedNotice(
-                    kind = PlannedNotice.Kind.WIN_BACK,
-                    triggerAtMillis = winBackAt,
-                    titleRes = R.string.notif_winback_title,
-                    textRes = R.string.notif_winback_text,
-                    variant = prefs.lastReminderVariant,
-                )
-            )
-        }
+        val notices = plan(
+            notificationsOn = prefs.notificationsOn,
+            hasPermission = hasSystemPermission(app),
+            reminderMinute = prefs.reminderMinute,
+            playHoursCsv = prefs.playHoursCsv,
+            dailyStreak = prefs.dailyStreak,
+            lastDailyDay = prefs.lastDailyDay,
+            reminderVariant = prefs.lastReminderVariant,
+            nowMs = nowMs,
+            zone = ZoneId.systemDefault(),
+        )
+        if (notices.isEmpty()) return
 
         val am = app.getSystemService(AlarmManager::class.java) ?: return
         for (n in notices) {
@@ -294,6 +365,7 @@ object WinBackScheduler {
             .putExtra(WinBackReceiver.EXTRA_TITLE_RES, p.titleRes)
             .putExtra(WinBackReceiver.EXTRA_TEXT_RES, p.textRes)
             .putExtra(WinBackReceiver.EXTRA_STREAK_ARG, p.streakArg)
+            .putExtra(WinBackReceiver.EXTRA_DAILY_NUM_ARG, p.dailyNumberArg)
         return PendingIntent.getBroadcast(context, p.kind.requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 }
@@ -301,17 +373,26 @@ object WinBackScheduler {
 class WinBackReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = Prefs(context)
-        if (!prefs.notificationsOn || !WinBackScheduler.hasSystemPermission(context)) return
+        if (!prefs.notificationsOn || prefs.reminderMinute == WinBackScheduler.REMINDER_OFF_MINUTE || !WinBackScheduler.hasSystemPermission(context)) return
         NotificationChannels.ensureAll(context)
         val kind = intent.getStringExtra(EXTRA_KIND) ?: PlannedNotice.Kind.WIN_BACK.name
         val titleRes = intent.getIntExtra(EXTRA_TITLE_RES, R.string.app_name)
         val textRes = intent.getIntExtra(EXTRA_TEXT_RES, R.string.notif_daily_text)
         val streak = intent.getIntExtra(EXTRA_STREAK_ARG, 0)
+        val dailyNum = intent.getIntExtra(EXTRA_DAILY_NUM_ARG, 0).takeIf { it > 0 } ?: DailyBloom.numberFor(LocalDate.now())
         val title = runCatching {
-            if (streak > 0 && titleRes == R.string.notif_streak_title) context.getString(titleRes, streak)
-            else context.getString(titleRes)
+            when (titleRes) {
+                R.string.notif_streak_title -> context.getString(titleRes, streak)
+                R.string.notif_daily_title -> context.getString(titleRes, dailyNum)
+                else -> context.getString(titleRes)
+            }
         }.getOrDefault(context.getString(R.string.app_name))
-        val text = runCatching { context.getString(textRes) }.getOrDefault(context.getString(R.string.notif_daily_text))
+        val text = runCatching {
+            when (textRes) {
+                R.string.notif_daily_text_streak -> context.getString(textRes, streak)
+                else -> context.getString(textRes)
+            }
+        }.getOrDefault(context.getString(R.string.notif_daily_text))
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -348,6 +429,7 @@ class WinBackReceiver : BroadcastReceiver() {
         const val EXTRA_TITLE_RES = "title_res"
         const val EXTRA_TEXT_RES = "text_res"
         const val EXTRA_STREAK_ARG = "streak_arg"
+        const val EXTRA_DAILY_NUM_ARG = "daily_num_arg"
         const val EXTRA_FROM_REMINDER = "from_reminder"
     }
 }

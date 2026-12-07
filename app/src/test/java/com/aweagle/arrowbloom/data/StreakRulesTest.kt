@@ -44,4 +44,46 @@ class StreakRulesTest {
         assertEquals(0, StreakRules.current(98, 100, 8, true))
         assertEquals(0, StreakRules.current(-1, 100, 0, false))
     }
+
+    @Test fun repairableAfterOneMissedDayWithoutShield() {
+        val st = StreakRules.state(lastDay = 98, today = 100, streak = 5, shieldUsed = false, repairUsedForDay = -1L)
+        assertEquals(StreakRules.StreakState.REPAIRABLE, st)
+    }
+
+    @Test fun shieldCoversInsteadOfRepair() {
+        val st = StreakRules.state(lastDay = 98, today = 100, streak = 7, shieldUsed = false, repairUsedForDay = -1L)
+        assertEquals(StreakRules.StreakState.SHIELDED, st)
+    }
+
+    @Test fun notRepairableAfterTwoMissedDays() {
+        val st = StreakRules.state(lastDay = 97, today = 100, streak = 5, shieldUsed = false, repairUsedForDay = -1L)
+        assertEquals(StreakRules.StreakState.BROKEN, st)
+    }
+
+    @Test fun repairOnlyOncePerMissedDay() {
+        val st = StreakRules.state(lastDay = 98, today = 100, streak = 5, shieldUsed = false, repairUsedForDay = 99L)
+        assertEquals(StreakRules.StreakState.BROKEN, st)
+    }
+
+    @Test fun repairThenTodayCountsTwice() {
+        val rep = StreakRules.repair(lastDay = 98, today = 100, streak = 5)
+        assertEquals(6, rep.streak)
+        assertFalse(rep.usedShield)
+        assertFalse(rep.resetShield)
+
+        val advToday = StreakRules.advance(lastDay = 99, today = 100, streak = rep.streak, shieldUsed = false)!!
+        assertEquals(7, advToday.streak)
+    }
+
+    @Test fun repairWindowEndsAtMidnight() {
+        // Missed day 99 -> today 100 gap=2 (repairable); next midnight today 101 gap=3 (broken).
+        assertEquals(
+            StreakRules.StreakState.REPAIRABLE,
+            StreakRules.state(lastDay = 98, today = 100, streak = 4, shieldUsed = false, repairUsedForDay = -1L),
+        )
+        assertEquals(
+            StreakRules.StreakState.BROKEN,
+            StreakRules.state(lastDay = 98, today = 101, streak = 4, shieldUsed = false, repairUsedForDay = -1L),
+        )
+    }
 }

@@ -40,12 +40,14 @@ interface BillingHost {
     val sellablePacks: List<StorePack> get() = emptyList()
     fun purchaseRemoveAds(onComplete: (Boolean) -> Unit)
     fun purchasePack(pack: StorePack, onComplete: (Boolean) -> Unit)
+    fun restore(onDone: (Int) -> Unit) = onDone(0)
 }
 
 object NoOpBillingHost : BillingHost {
     override val available: Boolean = false
     override fun purchaseRemoveAds(onComplete: (Boolean) -> Unit) = onComplete(false)
     override fun purchasePack(pack: StorePack, onComplete: (Boolean) -> Unit) = onComplete(false)
+    override fun restore(onDone: (Int) -> Unit) = onDone(0)
 }
 
 /**
@@ -120,11 +122,29 @@ class PlayBillingHost(private val context: Context) : BillingHost, PurchasesUpda
     }
 
     private fun restorePurchases() {
-        val c = client ?: return
+        restore {}
+    }
+
+    override fun restore(onDone: (Int) -> Unit) {
+        val c = client
+        if (c == null || !c.isReady) {
+            main.post { onDone(0) }
+            return
+        }
         val q = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()
         c.queryPurchasesAsync(q) { res, purchases ->
-            if (res.responseCode != BillingClient.BillingResponseCode.OK) return@queryPurchasesAsync
-            for (p in purchases) handlePurchase(p, recovering = true)
+            if (res.responseCode != BillingClient.BillingResponseCode.OK) {
+                main.post { onDone(0) }
+                return@queryPurchasesAsync
+            }
+            var count = 0
+            for (p in purchases) {
+                if (p.purchaseState == Purchase.PurchaseState.PURCHASED) {
+                    count++
+                    handlePurchase(p, recovering = true)
+                }
+            }
+            main.post { onDone(count) }
         }
     }
 

@@ -51,6 +51,9 @@ object V11PrefsMigration {
     }
 
     fun applyTo(prefs: Prefs) {
+        if (!prefs.dailyClearedOnce && prefs.dailyHistory().isNotEmpty()) {
+            prefs.dailyClearedOnce = true
+        }
         if (prefs.uiV11Migrated) return
         val next = migrate(
             levelsCleared = prefs.levelsCleared,

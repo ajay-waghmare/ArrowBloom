@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -281,6 +282,7 @@ fun GhostButton(
     modifier: Modifier = Modifier,
     leading: ImageVector? = null,
     enabled: Boolean = true,
+    underlined: Boolean = false,
 ) {
     Button(
         onClick = onClick,
@@ -301,7 +303,13 @@ fun GhostButton(
             Icon(leading, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text = text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(
+            text = text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            textDecoration = if (underlined) TextDecoration.Underline else null,
+        )
     }
 }
 

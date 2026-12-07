@@ -1,6 +1,7 @@
 package com.aweagle.arrowbloom
 
 import android.Manifest
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.aweagle.arrowbloom.engagement.WinBackReceiver
 import com.aweagle.arrowbloom.engine.Gardens
 import com.aweagle.arrowbloom.ui.GameViewModel
 import com.aweagle.arrowbloom.ui.LocalPressHaptic
@@ -60,6 +62,7 @@ import com.aweagle.arrowbloom.ui.design.NavItem
 import com.aweagle.arrowbloom.ui.design.bloomSpring
 import com.aweagle.arrowbloom.ui.design.effectiveReduceMotion
 import com.aweagle.arrowbloom.ui.design.theme
+import com.aweagle.arrowbloom.ui.hubs.NotifAskSheet
 import com.aweagle.arrowbloom.ui.nav.AppNavHost
 import com.aweagle.arrowbloom.ui.nav.GlobalToastHost
 import com.aweagle.arrowbloom.ui.theme.ArrowBloomTheme
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         vm.markAppCreated()
+        handleReminderIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
@@ -126,6 +130,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleReminderIntent(intent)
+    }
+
+    private fun handleReminderIntent(intent: Intent?) {
+        val kind = intent?.getStringExtra(WinBackReceiver.EXTRA_FROM_REMINDER) ?: return
+        intent.removeExtra(WinBackReceiver.EXTRA_FROM_REMINDER)
+        vm.onReminderOpened(kind)
     }
 
     override fun onResume() {
@@ -201,6 +217,13 @@ private fun Root(vm: GameViewModel) {
                 items = navItems,
                 selected = state.screen,
                 onSelect = vm::selectTab,
+            )
+        }
+        if (state.showNotifAskSheet) {
+            NotifAskSheet(
+                state = state,
+                onRemindMe = { vm.confirmNotifAsk(requestNotifs) },
+                onNotNow = { vm.dismissNotifAsk() },
             )
         }
         GlobalToastHost(state, vm)
