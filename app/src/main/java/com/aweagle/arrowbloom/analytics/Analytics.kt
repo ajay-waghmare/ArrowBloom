@@ -1,16 +1,11 @@
 package com.aweagle.arrowbloom.analytics
 
 import android.content.Context
-import android.os.Bundle
 import android.util.Log
 import com.aweagle.arrowbloom.BuildConfig
-import com.google.firebase.FirebaseApp
-import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 /**
- * Single telemetry seam. Ships [FirebaseAnalyticsHost] only when [BuildConfig.ANALYTICS_ENABLED]
- * AND Firebase is configured (`google-services.json` present); otherwise fails gracefully to no-op.
+ * Single telemetry seam. Ships strictly as [NoOpAnalytics] in offline-safe 1.0.2 internal preview.
  */
 interface Analytics {
     fun event(name: String, params: Map<String, Any?> = emptyMap())
@@ -77,12 +72,9 @@ interface Analytics {
         const val FAIL_SHEET_ACTION = "fail_sheet_action"
         const val MERCY_HINT_USED = "mercy_hint_used"
 
-        fun create(context: Context): Analytics =
-            if (BuildConfig.ANALYTICS_ENABLED && hasFirebase(context)) FirebaseAnalyticsHost(context) else NoOpAnalytics
+        fun create(context: Context): Analytics = NoOpAnalytics
 
-        fun hasFirebase(context: Context): Boolean = runCatching {
-            FirebaseApp.getApps(context.applicationContext).isNotEmpty()
-        }.getOrDefault(false)
+        fun hasFirebase(context: Context): Boolean = false
 
         fun flagString(enabled: Boolean): String = if (enabled) "1" else "0"
 
@@ -100,40 +92,5 @@ object NoOpAnalytics : Analytics {
 
     override fun setUserProperty(key: String, value: String) {
         Analytics.debugLog("user_property", mapOf(key to value))
-    }
-}
-
-class FirebaseAnalyticsHost(context: Context) : Analytics {
-    private val fa = runCatching { FirebaseAnalytics.getInstance(context.applicationContext) }.getOrNull()
-    private val crash = runCatching { FirebaseCrashlytics.getInstance() }.getOrNull()
-
-    override fun event(name: String, params: Map<String, Any?>) {
-        Analytics.debugLog(name, params)
-        runCatching { fa?.logEvent(name, params.toBundle()) }
-    }
-
-    override fun recordError(t: Throwable) {
-        runCatching { crash?.recordException(t) }
-    }
-
-    override fun setUserProperty(key: String, value: String) {
-        Analytics.debugLog("user_property", mapOf(key to value))
-        runCatching {
-            fa?.setUserProperty(key, value)
-            crash?.setCustomKey(key, value)
-        }
-    }
-
-    private fun Map<String, Any?>.toBundle(): Bundle = Bundle().apply {
-        for ((k, v) in this@toBundle) when (v) {
-            null -> {}
-            is String -> putString(k, v)
-            is Int -> putLong(k, v.toLong())
-            is Long -> putLong(k, v)
-            is Float -> putDouble(k, v.toDouble())
-            is Double -> putDouble(k, v)
-            is Boolean -> putLong(k, if (v) 1L else 0L)
-            else -> putString(k, v.toString())
-        }
     }
 }

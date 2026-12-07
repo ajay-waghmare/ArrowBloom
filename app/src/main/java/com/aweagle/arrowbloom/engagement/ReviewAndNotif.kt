@@ -1,28 +1,13 @@
 package com.aweagle.arrowbloom.engagement
 
-import android.Manifest
 import android.app.Activity
-import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
-import com.aweagle.arrowbloom.MainActivity
 import com.aweagle.arrowbloom.R
 import com.aweagle.arrowbloom.analytics.Analytics
 import com.aweagle.arrowbloom.daily.DailyBloom
 import com.aweagle.arrowbloom.data.Prefs
-import com.google.android.play.core.review.ReviewManagerFactory
-import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -102,22 +87,8 @@ class ReviewPrompter(private val context: Context) {
     }
 
     fun launchInAppReview(activity: Activity?, today: Long = LocalDate.now().toEpochDay(), onComplete: (Boolean) -> Unit = {}) {
-        if (activity == null || activity.isFinishing || activity.isDestroyed) {
-            onComplete(false)
-            return
-        }
-        val mgr = runCatching { ReviewManagerFactory.create(context.applicationContext) }.getOrNull() ?: run {
-            onComplete(false)
-            return
-        }
-        mgr.requestReviewFlow().addOnSuccessListener { info ->
-            mgr.launchReviewFlow(activity, info).addOnCompleteListener {
-                sp.edit().putLong(KEY_LAST_DAY, today).apply()
-                onComplete(true)
-            }
-        }.addOnFailureListener {
-            onComplete(false)
-        }
+        // Offline 1.0.2 omits Play Core Review SDK; Home Rate Card uses direct Play Store Intent.
+        onComplete(false)
     }
 
     fun openPlayStore(activity: Activity?, storeUrl: String): Boolean {
@@ -206,24 +177,7 @@ object NotificationChannels {
     const val WINBACK_ID = "winback"
     const val NEWS_ID = "news"
 
-    fun ensureAll(context: Context) {
-        if (Build.VERSION.SDK_INT < 26) return
-        val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        runCatching {
-            if (nm.getNotificationChannel(WINBACK_ID) == null) {
-                nm.createNotificationChannel(
-                    NotificationChannel(WINBACK_ID, context.getString(R.string.notif_channel_reminders), NotificationManager.IMPORTANCE_DEFAULT)
-                        .apply { description = context.getString(R.string.notif_channel_reminders_desc) }
-                )
-            }
-            if (nm.getNotificationChannel(NEWS_ID) == null) {
-                nm.createNotificationChannel(
-                    NotificationChannel(NEWS_ID, context.getString(R.string.notif_channel_news), NotificationManager.IMPORTANCE_DEFAULT)
-                        .apply { description = context.getString(R.string.notif_channel_news_desc) }
-                )
-            }
-        }
-    }
+    fun ensureAll(context: Context) = Unit
 }
 
 data class PlannedNotice(
@@ -243,13 +197,7 @@ object WinBackScheduler {
     const val REMINDER_USUAL_MINUTE = -1
     const val REMINDER_OFF_MINUTE = -2
 
-    fun hasSystemPermission(context: Context): Boolean {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return false
-        return true
-    }
+    fun hasSystemPermission(context: Context): Boolean = true
 
     fun usualHour(csv: String): Int {
         val hours = csv.split(",").mapNotNull { it.trim().toIntOrNull() }
@@ -321,165 +269,11 @@ object WinBackScheduler {
         return listOf(nextNotice, winBack)
     }
 
-    fun reschedule(context: Context, prefs: Prefs, analytics: Analytics? = null, nowMs: Long = System.currentTimeMillis()) {
-        val app = context.applicationContext
-        NotificationChannels.ensureAll(app)
-        cancelAll(app)
-        val notices = plan(
-            notificationsOn = prefs.notificationsOn,
-            hasPermission = hasSystemPermission(app),
-            reminderMinute = prefs.reminderMinute,
-            playHoursCsv = prefs.playHoursCsv,
-            dailyStreak = prefs.dailyStreak,
-            lastDailyDay = prefs.lastDailyDay,
-            reminderVariant = prefs.lastReminderVariant,
-            nowMs = nowMs,
-            zone = ZoneId.systemDefault(),
-        )
-        if (notices.isEmpty()) return
+    fun reschedule(context: Context, prefs: Prefs, analytics: Analytics? = null, nowMs: Long = System.currentTimeMillis()) = Unit
 
-        val am = app.getSystemService(AlarmManager::class.java) ?: return
-        for (n in notices) {
-            runCatching { am.set(AlarmManager.RTC_WAKEUP, n.triggerAtMillis, pending(app, n)) }
-        }
-        val sig = notices.joinToString(";") { "${it.kind.name}:${it.triggerAtMillis / 3_600_000L}" }
-        if (sig != prefs.lastReminderPlanSig) {
-            prefs.lastReminderPlanSig = sig
-            for (n in notices) {
-                analytics?.event(Analytics.REMINDER_SCHEDULED, mapOf("kind" to n.kind.name, "streak" to prefs.dailyStreak))
-            }
-        }
-    }
-
-    fun cancelAll(context: Context) {
-        val app = context.applicationContext
-        val am = app.getSystemService(AlarmManager::class.java) ?: return
-        for (k in PlannedNotice.Kind.entries) {
-            runCatching { am.cancel(pending(app, PlannedNotice(k, 0L, 0, 0))) }
-        }
-    }
-
-    private fun pending(context: Context, p: PlannedNotice): PendingIntent {
-        val intent = Intent(context, WinBackReceiver::class.java)
-            .putExtra(WinBackReceiver.EXTRA_KIND, p.kind.name)
-            .putExtra(WinBackReceiver.EXTRA_TITLE_RES, p.titleRes)
-            .putExtra(WinBackReceiver.EXTRA_TEXT_RES, p.textRes)
-            .putExtra(WinBackReceiver.EXTRA_STREAK_ARG, p.streakArg)
-            .putExtra(WinBackReceiver.EXTRA_DAILY_NUM_ARG, p.dailyNumberArg)
-        return PendingIntent.getBroadcast(context, p.kind.requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    }
+    fun cancelAll(context: Context) = Unit
 }
 
-class WinBackReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val prefs = Prefs(context)
-        if (!prefs.notificationsOn || prefs.reminderMinute == WinBackScheduler.REMINDER_OFF_MINUTE || !WinBackScheduler.hasSystemPermission(context)) return
-        NotificationChannels.ensureAll(context)
-        val kind = intent.getStringExtra(EXTRA_KIND) ?: PlannedNotice.Kind.WIN_BACK.name
-        val titleRes = intent.getIntExtra(EXTRA_TITLE_RES, R.string.app_name)
-        val textRes = intent.getIntExtra(EXTRA_TEXT_RES, R.string.notif_daily_text)
-        val streak = intent.getIntExtra(EXTRA_STREAK_ARG, 0)
-        val dailyNum = intent.getIntExtra(EXTRA_DAILY_NUM_ARG, 0).takeIf { it > 0 } ?: DailyBloom.numberFor(LocalDate.now())
-        val title = runCatching {
-            when (titleRes) {
-                R.string.notif_streak_title -> context.getString(titleRes, streak)
-                R.string.notif_daily_title -> context.getString(titleRes, dailyNum)
-                else -> context.getString(titleRes)
-            }
-        }.getOrDefault(context.getString(R.string.app_name))
-        val text = runCatching {
-            when (textRes) {
-                R.string.notif_daily_text_streak -> context.getString(textRes, streak)
-                else -> context.getString(textRes)
-            }
-        }.getOrDefault(context.getString(R.string.notif_daily_text))
-        val open = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(EXTRA_FROM_REMINDER, kind),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notif = NotificationCompat.Builder(context, NotificationChannels.WINBACK_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setColor(0xFF237A4B.toInt())
-            .setContentTitle(title)
-            .setContentText(text)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val ok = try {
-            NotificationManagerCompat.from(context).notify(kind.hashCode(), notif)
-            true
-        } catch (_: SecurityException) {
-            false
-        }
-        if (ok) Analytics.create(context).event(Analytics.REMINDER_SHOWN, mapOf("kind" to kind))
-    }
-
-    companion object {
-        const val EXTRA_KIND = "kind"
-        const val EXTRA_TITLE_RES = "title_res"
-        const val EXTRA_TEXT_RES = "text_res"
-        const val EXTRA_STREAK_ARG = "streak_arg"
-        const val EXTRA_DAILY_NUM_ARG = "daily_num_arg"
-        const val EXTRA_FROM_REMINDER = "from_reminder"
-    }
-}
-
-class WinBackBootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val prefs = Prefs(context)
-        if (!prefs.notificationsOn) return
-        WinBackScheduler.reschedule(context, prefs, analytics = null)
-    }
-}
-
-class BloomMessagingService : FirebaseMessagingService() {
-    override fun onNewToken(token: String) {
-        super.onNewToken(token)
-    }
-
-    override fun onMessageReceived(message: RemoteMessage) {
-        super.onMessageReceived(message)
-        NotificationChannels.ensureAll(this)
-        if (!WinBackScheduler.hasSystemPermission(this)) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val title = message.notification?.title ?: message.data["title"] ?: getString(R.string.app_name)
-        val body = message.notification?.body ?: message.data["body"] ?: getString(R.string.notif_daily_text)
-        val open = PendingIntent.getActivity(
-            this,
-            10,
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(WinBackReceiver.EXTRA_FROM_REMINDER, "fcm"),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notif = NotificationCompat.Builder(this, NotificationChannels.NEWS_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setColor(0xFF237A4B.toInt())
-            .setContentTitle(title)
-            .setContentText(body)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        try {
-            NotificationManagerCompat.from(this).notify((System.currentTimeMillis() and 0x7FFF).toInt(), notif)
-        } catch (_: SecurityException) {
-            // Permission revoked mid-flight; skip quietly.
-        }
-    }
+object WinBackReceiver {
+    const val EXTRA_FROM_REMINDER = "from_reminder"
 }

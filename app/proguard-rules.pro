@@ -1,4 +1,4 @@
-# Arrow Bloom ProGuard / R8 rules.
+# Arrow Bloom ProGuard / R8 rules (offline-safe internal build).
 -keepattributes *Annotation*
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
@@ -10,10 +10,6 @@
 
 -keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
 -dontwarn kotlinx.coroutines.**
-
--keep public class com.google.android.gms.ads.** { public *; }
--dontwarn com.google.android.gms.ads.**
--dontwarn com.google.android.gms.**
 
 -keepclassmembers enum * {
     public static **[] values();
@@ -27,9 +23,3 @@
 -keep class com.aweagle.arrowbloom.engagement.** { *; }
 -keep class com.aweagle.arrowbloom.achievement.** { *; }
 -keep class com.aweagle.arrowbloom.cosmetics.** { *; }
-
--keep class com.google.ads.mediation.vungle.VungleMediationAdapter { *; }
--keep class com.google.ads.mediation.mintegral.MintegralMediationAdapter { *; }
--keep class com.google.ads.mediation.facebook.FacebookMediationAdapter { *; }
--dontwarn com.facebook.infer.annotation.Nullsafe
--dontwarn com.facebook.infer.annotation.Nullsafe$Mode

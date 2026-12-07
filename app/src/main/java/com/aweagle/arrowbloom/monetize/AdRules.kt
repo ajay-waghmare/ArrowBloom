@@ -1,8 +1,5 @@
 package com.aweagle.arrowbloom.monetize
 
-import com.google.firebase.FirebaseApp
-import com.google.firebase.remoteconfig.FirebaseRemoteConfig
-
 /** Pure lifecycle rules for Rewarded ads (55m cache freshness, 60s failure backoff). */
 object RewardedRules {
     const val MAX_AD_AGE_MS = 55 * 60 * 1000L
@@ -101,35 +98,19 @@ object AdsRules {
 }
 
 class AdsConfig {
-    private fun rc(): FirebaseRemoteConfig? = runCatching {
-        if (FirebaseApp.getApps(appContext ?: return null).isEmpty()) null else FirebaseRemoteConfig.getInstance()
-    }.getOrNull()
+    fun mediationEnabled(): Boolean = AdsRules.DEFAULT_MEDIATION_ENABLED
+    fun bannerEnabled(): Boolean = AdsRules.DEFAULT_BANNER
+    fun interstitialEnabled(): Boolean = AdsRules.DEFAULT_INTERSTITIAL
+    fun rewardedFallbackGrant(): Boolean = AdsRules.DEFAULT_REWARDED_FALLBACK_GRANT
+    fun reviewPromptEnabled(): Boolean = AdsRules.DEFAULT_REVIEW_PROMPT_ENABLED
+    fun voiceDefault(): Boolean = AdsRules.DEFAULT_VOICE_DEFAULT
 
-    fun mediationEnabled(): Boolean = readBool(AdsRules.KEY_MEDIATION_ENABLED, AdsRules.DEFAULT_MEDIATION_ENABLED)
-    fun bannerEnabled(): Boolean = readBool(AdsRules.KEY_BANNER, AdsRules.DEFAULT_BANNER)
-    fun interstitialEnabled(): Boolean = readBool(AdsRules.KEY_INTERSTITIAL, AdsRules.DEFAULT_INTERSTITIAL)
-    fun rewardedFallbackGrant(): Boolean = readBool(AdsRules.KEY_REWARDED_FALLBACK_GRANT, AdsRules.DEFAULT_REWARDED_FALLBACK_GRANT)
-    fun reviewPromptEnabled(): Boolean = readBool(AdsRules.KEY_REVIEW_PROMPT_ENABLED, AdsRules.DEFAULT_REVIEW_PROMPT_ENABLED)
-    fun voiceDefault(): Boolean = readBool(AdsRules.KEY_VOICE_DEFAULT, AdsRules.DEFAULT_VOICE_DEFAULT)
-
-    fun maxRevivesPerBoard(): Int = readLong(AdsRules.KEY_MAX_REVIVES_PER_BOARD, AdsRules.DEFAULT_MAX_REVIVES_PER_BOARD.toLong()).toInt().coerceIn(1, 5)
-    fun luckyChestCooldownHours(): Long = readLong(AdsRules.KEY_LUCKY_CHEST_COOLDOWN_HOURS, AdsRules.DEFAULT_LUCKY_CHEST_COOLDOWN_HOURS).coerceAtLeast(1L)
-    fun reviewMinDays(): Long = readLong(AdsRules.KEY_REVIEW_MIN_DAYS, AdsRules.DEFAULT_REVIEW_MIN_DAYS).coerceAtLeast(1L)
-    fun minSupportedVersionCode(): Int = readLong(AdsRules.KEY_MIN_VERSION, AdsRules.DEFAULT_MIN_VERSION).toInt().coerceAtLeast(1)
-    fun reminderMode(): String = readStr(AdsRules.KEY_REMINDER_MODE, AdsRules.DEFAULT_REMINDER_MODE)
-    fun reminderVariant(): String = readStr(AdsRules.KEY_REMINDER_VARIANT, AdsRules.DEFAULT_REMINDER_VARIANT)
-
-    private fun readBool(key: String, fallback: Boolean): Boolean =
-        runCatching { rc()?.getBoolean(key) ?: fallback }.getOrDefault(fallback)
-
-    private fun readLong(key: String, fallback: Long): Long =
-        runCatching {
-            val v = rc()?.getLong(key) ?: return fallback
-            if (v > 0L) v else fallback
-        }.getOrDefault(fallback)
-
-    private fun readStr(key: String, fallback: String): String =
-        runCatching { rc()?.getString(key)?.takeIf(String::isNotBlank) ?: fallback }.getOrDefault(fallback)
+    fun maxRevivesPerBoard(): Int = AdsRules.DEFAULT_MAX_REVIVES_PER_BOARD.coerceIn(1, 5)
+    fun luckyChestCooldownHours(): Long = AdsRules.DEFAULT_LUCKY_CHEST_COOLDOWN_HOURS.coerceAtLeast(1L)
+    fun reviewMinDays(): Long = AdsRules.DEFAULT_REVIEW_MIN_DAYS.coerceAtLeast(1L)
+    fun minSupportedVersionCode(): Int = AdsRules.DEFAULT_MIN_VERSION.toInt().coerceAtLeast(1)
+    fun reminderMode(): String = AdsRules.DEFAULT_REMINDER_MODE
+    fun reminderVariant(): String = AdsRules.DEFAULT_REMINDER_VARIANT
 
     companion object {
         @Volatile
