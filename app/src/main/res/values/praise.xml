@@ -16,4 +16,5 @@
     <string name="praise_what_a_comeback" translatable="false">What a comeback!</string>
     <string name="praise_full_bloom" translatable="false">Full bloom!</string>
     <string name="praise_so_close" translatable="false">So close!</string>
+    <string name="praise_streak_saved" translatable="false">Streak saved!</string>
 </resources>

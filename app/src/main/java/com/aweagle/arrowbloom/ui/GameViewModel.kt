@@ -70,6 +70,12 @@ import com.aweagle.arrowbloom.ui.hubs.QuestClaimRules
 import com.aweagle.arrowbloom.ui.game.GameZonesRules
 import com.aweagle.arrowbloom.ui.game.IdleGlowRules
 import com.aweagle.arrowbloom.ui.game.IdleGlowTracker
+import com.aweagle.arrowbloom.ui.overlays.CheckKind
+import com.aweagle.arrowbloom.ui.overlays.GardenCompleteRules
+import com.aweagle.arrowbloom.ui.overlays.GardenCompleteUi
+import com.aweagle.arrowbloom.ui.overlays.MercyHintRules
+import com.aweagle.arrowbloom.ui.overlays.checksFor
+import com.aweagle.arrowbloom.ui.overlays.chestRowModel
 import com.aweagle.arrowbloom.ui.theme.GardenPalette
 import com.aweagle.arrowbloom.ui.theme.Palettes
 import com.aweagle.arrowbloom.update.InAppUpdateHost
@@ -111,6 +117,14 @@ data class Outcome(
     val praiseVoiceAtMs: Long = 0L,
     val firstClearEver: Boolean = false,
     val isRepair: Boolean = false,
+    val checks: List<CheckKind> = emptyList(),
+    val chestBefore: Int = 0,
+    val chestAfter: Int = 0,
+    val chestTarget: Int? = null,
+    val gardenStarsAfter: Int = 0,
+    @StringRes val gardenNameRes: Int = R.string.garden_meadow,
+    val gardenComplete: GardenCompleteUi? = null,
+    val streakMilestone: Int? = null,
 )
 
 data class GameUiState(
@@ -142,6 +156,7 @@ data class GameUiState(
     val isLoadingBoard: Boolean = false,
     val hintArrowId: Int? = null,
     val hintsRemaining: Int = HINTS_PER_BOARD,
+    val mercyHintReady: Boolean = false,
     val hintBank: Int = 2,
     val showGrid: Boolean = false,
     val escapeEvent: EscapeEvent? = null,
@@ -202,6 +217,7 @@ data class GameUiState(
     val luckyChestRemainingMs: Long = 0L,
     // monetization / lifecycle / cards
     val rewardedReady: Boolean = false,
+    val rewardedAvailable: Boolean = false,
     val adsRemoved: Boolean = false,
     val billingAvailable: Boolean = false,
     val removeAdsPrice: String? = null,
@@ -426,19 +442,26 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun goHome() {
+        goHomeToTab(Screen.HOME)
+    }
+
+    fun goHomeToTab(tab: Screen) {
         idleGlowJob?.cancel()
-        val closingDailyOutcome = _uiState.value.outcome?.mode == RunMode.DAILY
+        val closedOutcome = _uiState.value.outcome
         saveRun()
         _uiState.update {
-            refreshHome(it.copy(screen = Screen.HOME)).copy(
+            refreshHome(it.copy(screen = tab)).copy(
                 hintArrowId = null,
                 showHintOfferDialog = false,
                 outcome = null,
+                mercyHintReady = false,
                 idleGlow = false,
             )
         }
-        preloadRewardedForTab(Screen.HOME)
-        if (closingDailyOutcome) onDailyCelebrationClosed()
+        preloadRewardedForTab(tab)
+        if (closedOutcome != null) {
+            onCelebrationClosed(closedOutcome)
+        }
     }
 
     private fun preloadRewardedForTab(tab: Screen) {
@@ -587,12 +610,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         coachSeq++
         val coach = CoachRules.initialCoach(runMode, lvl, prefs.coached, coachSeq)
+        val failKey = MercyHintRules.keyFor(runMode, lvl, dDate)
+        val mercyReady = MercyHintRules.isArmed(failKey, prefs.failKey, prefs.failCount)
         _uiState.update {
             gameState(it).copy(
                 screen = Screen.GAME,
                 isLoadingBoard = false,
                 hintArrowId = null,
                 hintsRemaining = HINTS_PER_BOARD,
+                mercyHintReady = mercyReady,
                 escapeEvent = null,
                 blockedEvent = null,
                 outcome = null,
@@ -632,12 +658,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun nextLevel() {
         val e = engine ?: return
-        if (mode == RunMode.DAILY) { goHome(); return }
+        val closedOutcome = _uiState.value.outcome
+        if (mode == RunMode.DAILY) {
+            goHome()
+            return
+        }
         startLevel(e.levelNumber + 1)
+        if (closedOutcome != null) onCelebrationClosed(closedOutcome)
     }
 
     fun replay() {
+        val closedOutcome = _uiState.value.outcome
         if (mode == RunMode.DAILY) startDaily(dailyDate) else startLevel(engine?.levelNumber ?: prefs.currentLevel)
+        if (closedOutcome != null) onCelebrationClosed(closedOutcome)
     }
 
     fun restart() {
@@ -814,6 +847,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             if (engine !== e) return@launch
             var failPraiseText: String? = null
             if (result.isFailed) {
+                val fKey = MercyHintRules.keyFor(mode, e.levelNumber, dailyDate)
+                val (nextKey, nextCount) = MercyHintRules.recordFail(fKey, prefs.failKey, prefs.failCount)
+                prefs.failKey = nextKey
+                prefs.failCount = nextCount
                 analytics.event(Analytics.LEVEL_FAILED, mapOf("level" to e.levelNumber, "revives" to e.revivesUsed))
                 if (e.revivesUsed < adsConfig.maxRevivesPerBoard()) {
                     analytics.event(Analytics.REVIVE_OFFERED, mapOf("level" to e.levelNumber, "attempt" to e.revivesUsed + 1))
@@ -887,21 +924,67 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (wasFirstClear) analytics.event(Analytics.FIRST_CLEAR)
         prefs.savedRun = null
+        val boardFailKey = MercyHintRules.keyFor(mode, level, dailyDate)
+        if (prefs.failKey == boardFailKey) {
+            prefs.failCount = 0
+        }
 
         val coinsEarned = Economy.coinsForClear(level, stars, difficulty, mode == RunMode.DAILY)
         prefs.coins += coinsEarned
 
-        var gardenComplete = false
+        var gardenCompleteUi: GardenCompleteUi? = null
         var streakMilestone: Int? = null
+        var isRepairClearOut = false
+        val checks = checksFor(wasFirstClear, e.blockedTaps, e.hintsUsed)
         val baseOutcome = if (mode == RunMode.LEVEL) {
+            val garden = Gardens.forLevel(level)
+            val preStars = prefs.bestStars()
+            val starsBefore = if (garden.isEndless) 0 else (garden.firstLevel..garden.lastLevel).sumOf { preStars[it] ?: 0 }
+            val claimedBefore = Economy.STAR_CHEST_THRESHOLDS.filter { prefs.isChestClaimed(garden.index, it) }.toSet()
+            val chestInfoBefore = if (garden.isEndless) null else chestRowModel(starsBefore, claimedBefore)
+
             val newBest = prefs.recordStars(level, stars)
             if (level > prefs.highestCleared) prefs.highestCleared = level
             if (prefs.currentLevel <= level) prefs.currentLevel = level + 1
-            val garden = Gardens.forLevel(level)
-            gardenComplete = !garden.isEndless && level == garden.lastLevel && level > prevHighest
-            if (gardenComplete) music.fanfare()
+
+            val postStars = prefs.bestStars()
+            val starsAfter = if (garden.isEndless) 0 else (garden.firstLevel..garden.lastLevel).sumOf { postStars[it] ?: 0 }
+            gardenCompleteUi = GardenCompleteRules.check(
+                clearedLevel = level,
+                prevHighestCleared = prevHighest,
+                garden = garden,
+                bestStarsAfterClear = postStars,
+                claimedThresholdsInGarden = claimedBefore,
+            )
+            if (gardenCompleteUi != null) {
+                for (chest in gardenCompleteUi.claimedChests) {
+                    prefs.markChestClaimed(garden.index, chest.threshold)
+                    prefs.coins += chest.coins
+                    prefs.hintBank += chest.hints
+                }
+                if (gardenCompleteUi.claimedChests.isNotEmpty()) {
+                    music.chestPop()
+                }
+                music.fanfare()
+            }
             analytics.event(Analytics.LEVEL_COMPLETE, mapOf("level" to level, "stars" to stars, "blocked" to e.blockedTaps, "revives" to e.revivesUsed))
-            Outcome(RunMode.LEVEL, level, stars, e.blockedTaps, e.hintsUsed, newBest, coinsEarned = coinsEarned)
+            Outcome(
+                mode = RunMode.LEVEL,
+                level = level,
+                stars = stars,
+                heartsLost = e.blockedTaps,
+                hintsUsed = e.hintsUsed,
+                isNewBest = newBest,
+                coinsEarned = coinsEarned,
+                firstClearEver = wasFirstClear,
+                checks = checks,
+                chestBefore = starsBefore,
+                chestAfter = starsAfter,
+                chestTarget = chestInfoBefore?.target,
+                gardenStarsAfter = starsAfter,
+                gardenNameRes = garden.nameRes,
+                gardenComplete = gardenCompleteUi,
+            )
         } else {
             val todayDate = LocalDate.now()
             val todayEpoch = todayDate.toEpochDay()
@@ -919,6 +1002,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                     shieldUsed = prefs.streakShieldUsed,
                     repairUsedForDay = prefs.streakRepairDay,
                 ) == StreakRules.StreakState.REPAIRABLE
+            isRepairClearOut = isRepairClear
             var usedShield = false
             var advancedForMilestone: StreakRules.Outcome? = null
 
@@ -970,41 +1054,71 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 dailyNumber = number,
                 streak = prefs.dailyStreak,
                 usedShield = usedShield,
-                shareText = DailyBloom.shareText(
-                    number = number,
-                    stars = stars,
-                    arrows = e.totalArrowsCount,
-                    blockedTaps = e.blockedTaps,
-                    hintsUsed = e.hintsUsed,
-                    storeUrl = BuildConfig.STORE_URL,
-                    streak = prefs.dailyStreak,
-                ),
+                shareText = if (isRepairClear) {
+                    null
+                } else {
+                    DailyBloom.shareText(
+                        number = number,
+                        stars = stars,
+                        arrows = e.totalArrowsCount,
+                        blockedTaps = e.blockedTaps,
+                        hintsUsed = e.hintsUsed,
+                        storeUrl = BuildConfig.STORE_URL,
+                        streak = prefs.dailyStreak,
+                    )
+                },
+                firstClearEver = wasFirstClear,
                 isRepair = isRepairClear,
+                checks = checks,
+                gardenNameRes = R.string.daily_bloom,
+                streakMilestone = streakMilestone,
             )
         }
 
         val nowMs = SystemClock.elapsedRealtime()
-        val scheduled = praiseDirector.onClear(
-            ClearContext(
-                stars = stars,
-                firstClearEver = wasFirstClear,
-                gardenComplete = gardenComplete,
-                dailyStreakMilestone = streakMilestone,
-                afterRevive = e.revivesUsed > 0,
-                isDaily = mode == RunMode.DAILY,
-            ),
-            nowMs = nowMs,
-        )
-        val outcome = baseOutcome.copy(
-            praiseText = praiseTextFor(scheduled.line.voiceKey),
-            praiseVoiceAtMs = scheduled.voiceAtMs,
-            firstClearEver = wasFirstClear,
-        )
+        val scheduled = if (isRepairClearOut) {
+            null
+        } else {
+            praiseDirector.onClear(
+                ClearContext(
+                    stars = stars,
+                    firstClearEver = wasFirstClear,
+                    gardenComplete = gardenCompleteUi != null,
+                    dailyStreakMilestone = streakMilestone,
+                    afterRevive = e.revivesUsed > 0,
+                    isDaily = mode == RunMode.DAILY,
+                ),
+                nowMs = nowMs,
+            )
+        }
+        val outcome = if (scheduled != null) {
+            baseOutcome.copy(
+                praiseText = praiseTextFor(scheduled.line.voiceKey),
+                praiseVoiceAtMs = scheduled.voiceAtMs,
+            )
+        } else {
+            baseOutcome.copy(
+                praiseText = getApplication<Application>().getString(R.string.praise_streak_saved),
+                praiseVoiceAtMs = 0L,
+            )
+        }
 
+        val kind = when {
+            outcome.gardenComplete != null -> "garden"
+            outcome.mode == RunMode.DAILY && outcome.isRepair -> "repair"
+            outcome.mode == RunMode.DAILY -> "daily"
+            outcome.firstClearEver -> "first"
+            else -> "level"
+        }
+        analytics.event(
+            Analytics.CELEBRATION_SHOWN,
+            mapOf("kind" to kind, "stars" to stars, "level" to level),
+        )
         analytics.event(Analytics.GAME_OVER, mapOf("won" to 1, "level" to level, "stars" to stars))
         _uiState.update {
             refreshHome(gameState(it)).copy(
                 outcome = outcome,
+                mercyHintReady = false,
                 praise = null,
                 failPraise = null,
                 coach = null,
@@ -1017,17 +1131,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         idleGlowJob?.cancel()
-        val expectedSeq = boardSeq
-        clearVoiceJob = viewModelScope.launch {
-            val waitMs = (scheduled.voiceAtMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-            if (waitMs > 0L) delay(waitMs)
-            if (boardSeq != expectedSeq || _uiState.value.outcome == null) return@launch
-            playPraiseAudioAndLog(scheduled.line, level)
+        if (scheduled != null) {
+            val expectedSeq = boardSeq
+            clearVoiceJob = viewModelScope.launch {
+                val waitMs = (scheduled.voiceAtMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                if (waitMs > 0L) delay(waitMs)
+                if (boardSeq != expectedSeq || _uiState.value.outcome == null) return@launch
+                playPraiseAudioAndLog(scheduled.line, level)
+            }
         }
         if (outcome.coinsEarned > 0) {
             maybePreloadRewarded("win_double")
+            _uiState.update { it.copy(rewardedAvailable = adHost.rewardedReady || adHost.rewardedLoading) }
         }
-        maybeTriggerInAppReview(levelWon = true, level = level, perfectClear = stars == Scoring.MAX_STARS, dailyWon = mode == RunMode.DAILY)
     }
 
     fun watchAdToDoubleWinCoins() {
@@ -1050,6 +1166,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (_uiState.value.outcome != null || _uiState.value.failed) return
         val wasIdleGlowing = _uiState.value.idleGlow
         onGameInteraction()
+        if (_uiState.value.mercyHintReady) {
+            applyHint(e, fromBank = false, afterIdleGlow = wasIdleGlowing, isMercyFree = true)
+            return
+        }
         val boardLeft = _uiState.value.hintsRemaining
         if (boardLeft > 0) {
             applyHint(e, fromBank = false, afterIdleGlow = wasIdleGlowing)
@@ -1097,20 +1217,42 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         engine?.let { hint() } ?: toast(getApplication<Application>().getString(R.string.hints_added, 1))
     }
 
-    private fun applyHint(e: GameEngine, fromBank: Boolean, afterIdleGlow: Boolean = false) {
+    private fun applyHint(
+        e: GameEngine,
+        fromBank: Boolean,
+        afterIdleGlow: Boolean = false,
+        isMercyFree: Boolean = false,
+    ) {
         val id = e.useHint() ?: return
         music.hintPing()
         feedback.tap()
+        if (isMercyFree) {
+            analytics.event(
+                Analytics.MERCY_HINT_USED,
+                mapOf("level" to e.levelNumber, "fail_count" to prefs.failCount),
+            )
+        }
         analytics.event(
             Analytics.HINT_USED,
             mapOf(
                 "level" to e.levelNumber,
                 "from_bank" to fromBank,
                 "after_idle_glow" to if (afterIdleGlow) 1 else 0,
+                "mercy" to if (isMercyFree) 1 else 0,
             ),
         )
-        val newLeft = if (fromBank) _uiState.value.hintsRemaining else (_uiState.value.hintsRemaining - 1).coerceAtLeast(0)
-        _uiState.update { refreshHome(it).copy(hintArrowId = id, hintsRemaining = newLeft) }
+        val newLeft = if (fromBank || isMercyFree) {
+            _uiState.value.hintsRemaining
+        } else {
+            (_uiState.value.hintsRemaining - 1).coerceAtLeast(0)
+        }
+        _uiState.update {
+            refreshHome(it).copy(
+                hintArrowId = id,
+                hintsRemaining = newLeft,
+                mercyHintReady = if (isMercyFree) false else it.mercyHintReady,
+            )
+        }
         saveRun()
         hintJob?.cancel()
         hintJob = viewModelScope.launch {
@@ -1481,6 +1623,32 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun logCelebrationAction(action: String, msOnScreen: Long) {
+        analytics.event(
+            Analytics.CELEBRATION_ACTION,
+            mapOf("action" to action, "ms_on_screen" to msOnScreen),
+        )
+    }
+
+    fun logFailSheetAction(action: String, cleared: Int, total: Int) {
+        analytics.event(
+            Analytics.FAIL_SHEET_ACTION,
+            mapOf("action" to action, "cleared" to cleared, "total" to total),
+        )
+    }
+
+    private fun onCelebrationClosed(closed: Outcome) {
+        maybeTriggerInAppReview(
+            levelWon = true,
+            level = closed.level,
+            perfectClear = closed.stars == Scoring.MAX_STARS,
+            dailyWon = closed.mode == RunMode.DAILY,
+        )
+        if (closed.mode == RunMode.DAILY) {
+            onDailyCelebrationClosed()
+        }
+    }
+
     fun onDailyCelebrationClosed() {
         val today = LocalDate.now().toEpochDay()
         val hasPerm = WinBackScheduler.hasSystemPermission(getApplication())
@@ -1699,6 +1867,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             revivesUsed = e.revivesUsed,
             maxRevives = maxRevives,
             canRevive = failed && e.revivesUsed < maxRevives,
+            rewardedAvailable = adHost.rewardedReady || adHost.rewardedLoading,
             hintBank = prefs.hintBank,
             coins = prefs.coins,
         )

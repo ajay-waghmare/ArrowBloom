@@ -364,6 +364,14 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getInt(KEY_QUEST_NOTIFIED_MASK, 0)
         set(value) = sp.edit { putInt(KEY_QUEST_NOTIFIED_MASK, value.coerceAtLeast(0)) }
 
+    var failKey: String
+        get() = sp.getString(KEY_FAIL_KEY, "") ?: ""
+        set(value) = sp.edit { putString(KEY_FAIL_KEY, value) }
+
+    var failCount: Int
+        get() = sp.getInt(KEY_FAIL_COUNT, 0)
+        set(value) = sp.edit { putInt(KEY_FAIL_COUNT, value.coerceAtLeast(0)) }
+
     /** Faint cell grid behind the arrows (the # button on the game screen). */
     var gridOn: Boolean
         get() = sp.getBoolean(KEY_GRID, false)
@@ -453,5 +461,7 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_LAST_ACTIVE_DAY = "last_active_day"
         private const val KEY_RETURN_GIFT_DAY = "return_gift_day"
         private const val KEY_QUEST_NOTIFIED_MASK = "quest_notified_mask"
+        private const val KEY_FAIL_KEY = "fail_key"
+        private const val KEY_FAIL_COUNT = "fail_count"
     }
 }

@@ -71,6 +71,10 @@ interface Analytics {
         const val RETURN_GIFT = "return_gift"
         const val QUEST_CLAIM_ALL = "quest_claim_all"
         const val SHOP_PREVIEW = "shop_preview"
+        const val CELEBRATION_SHOWN = "celebration_shown"
+        const val CELEBRATION_ACTION = "celebration_action"
+        const val FAIL_SHEET_ACTION = "fail_sheet_action"
+        const val MERCY_HINT_USED = "mercy_hint_used"
 
         fun create(context: Context): Analytics =
             if (BuildConfig.ANALYTICS_ENABLED && hasFirebase(context)) FirebaseAnalyticsHost(context) else NoOpAnalytics

@@ -1,7 +1,12 @@
 package com.aweagle.arrowbloom.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +25,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -43,6 +52,10 @@ import com.aweagle.arrowbloom.ui.game.GameDock
 import com.aweagle.arrowbloom.ui.game.GameTopBar
 import com.aweagle.arrowbloom.ui.game.PraiseZone
 import com.aweagle.arrowbloom.ui.game.StatusRow
+import com.aweagle.arrowbloom.ui.overlays.CelebrationOverlay
+import com.aweagle.arrowbloom.ui.overlays.FailSheetOverlay
+import com.aweagle.arrowbloom.ui.overlays.GardenCompleteOverlay
+import com.aweagle.arrowbloom.ui.overlays.HintOfferSheet
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
 import kotlin.math.roundToInt
 
@@ -132,11 +145,26 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                 }
             } else {
                 key(state.boardSeq) {
+                    val boardEnter = remember(state.boardSeq) { Animatable(if (reduceMotion || state.boardSeq <= 1L) 1f else 0f) }
+                    LaunchedEffect(state.boardSeq, reduceMotion) {
+                        if (reduceMotion || state.boardSeq <= 1L) {
+                            boardEnter.snapTo(1f)
+                        } else {
+                            boardEnter.animateTo(1f, tween(220))
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+                            .graphicsLayer {
+                                val t = boardEnter.value
+                                val s = 0.96f + 0.04f * t
+                                scaleX = s
+                                scaleY = s
+                                alpha = t
+                            }
                             .offset { IntOffset(shakeX.value.roundToInt(), 0) }
                             .pointerInput(state.boardSeq) {
                                 awaitEachGesture {
@@ -187,8 +215,43 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
             )
         }
 
-        if (state.showHintOfferDialog) HintOfferDialog(state, vm)
-        if (state.failed && state.outcome == null) FailOverlay(state, vm)
-        state.outcome?.let { OutcomeOverlay(it, state, vm) }
+        if (state.showHintOfferDialog) HintOfferSheet(state, vm)
+        if (state.failed && state.outcome == null) FailSheetOverlay(state, vm)
+
+        var lastOutcome by remember { mutableStateOf(state.outcome) }
+        if (state.outcome != null) {
+            lastOutcome = state.outcome
+        }
+        val slideDownPx = with(density) { 24.dp.toPx().roundToInt() }
+        AnimatedVisibility(
+            visible = state.outcome != null,
+            enter = EnterTransition.None,
+            exit = if (reduceMotion) {
+                fadeOut(tween(150))
+            } else {
+                slideOutVertically(tween(280)) { slideDownPx } + fadeOut(tween(280))
+            },
+        ) {
+            val showing = state.outcome ?: lastOutcome
+            if (showing != null) {
+                val interactive = state.outcome != null
+                val gardenDone = showing.gardenComplete
+                if (gardenDone != null) {
+                    GardenCompleteOverlay(
+                        outcome = showing,
+                        gc = gardenDone,
+                        vm = vm,
+                        interactive = interactive,
+                    )
+                } else {
+                    CelebrationOverlay(
+                        outcome = showing,
+                        state = state,
+                        vm = vm,
+                        interactive = interactive,
+                    )
+                }
+            }
+        }
     }
 }

@@ -38,8 +38,13 @@ fun GameDock(
     val res = LocalContext.current.resources
     val reduceMotion = LocalComfort.current.reduceMotion
     val totalHints = state.hintsRemaining + state.hintBank
-    val hintDesc = res.getQuantityString(R.plurals.a11y_hint_button, totalHints, totalHints)
-    val hintGlowing = state.hintArrowId != null || state.idleGlow
+    val hintDesc = if (state.mercyHintReady) {
+        stringResource(R.string.tip_mercy)
+    } else {
+        res.getQuantityString(R.plurals.a11y_hint_button, totalHints, totalHints)
+    }
+    val freeBadge = if (state.mercyHintReady) stringResource(R.string.hint_free_badge) else null
+    val hintGlowing = state.hintArrowId != null || state.idleGlow || state.mercyHintReady
 
     val pulseScale = if (state.idleGlow && !reduceMotion) {
         val transition = rememberInfiniteTransition(label = "idleHintPulse")
@@ -65,7 +70,8 @@ fun GameDock(
             icon = Icons.Filled.Lightbulb,
             contentDescription = hintDesc,
             onClick = { vm.hint() },
-            badge = totalHints,
+            badge = if (freeBadge == null) totalHints else null,
+            badgeText = freeBadge,
             glowing = hintGlowing,
             circleSize = circleSize,
             modifier = Modifier.graphicsLayer {
