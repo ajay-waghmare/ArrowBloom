@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -177,10 +176,11 @@ fun ShopScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(126.dp)
+                    .height(146.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Brush.verticalGradient(listOf(previewStyle.tipTint.copy(alpha = 0.14f), Color.White)))
-                    .padding(8.dp),
+                    // Room for the hint glow's rings on the bottom row (cut off at 126/8 dp; Claude, 9 Dec 2026).
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
             ) {
                 ArrowCanvas(
                     board = SHOP_PREVIEW_BOARD,
@@ -266,13 +266,17 @@ fun ShopScreen(
             }
         }
 
-        // Style carousel
-        LazyRow(
-            modifier = Modifier.height(IntrinsicSize.Max),
+        // Style carousel. A plain scrolling Row, not a LazyRow: the cards share one height through
+        // IntrinsicSize.Max, and a lazy list cannot answer intrinsic measurements (it crashed the
+        // Shop on open in ec695b6; Claude, 9 Dec 2026). Six styles, so nothing is lost by not being lazy.
+        Row(
+            modifier = Modifier
+                .height(IntrinsicSize.Max)
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 2.dp),
         ) {
-            items(ArrowStyles.ALL, key = { it.id }) { st ->
+            ArrowStyles.ALL.forEach { st ->
                 val isPreviewed = st.id == previewStyle.id
                 val stOwned = st.id in state.unlockedStyles
                 val stInUse = st.id == state.selectedStyleId
@@ -371,12 +375,15 @@ fun ShopScreen(
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            GhostButton(
-                text = stringResource(R.string.shop_restore),
-                underlined = true,
-                onClick = { vm.restorePurchases() },
-            )
+        // Nothing to restore in a build without Play Billing (the offline 1.0.x builds); hide the link there.
+        if (BuildConfig.BILLING_ENABLED) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                GhostButton(
+                    text = stringResource(R.string.shop_restore),
+                    underlined = true,
+                    onClick = { vm.restorePurchases() },
+                )
+            }
         }
 
         Spacer(
