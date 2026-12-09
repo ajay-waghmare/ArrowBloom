@@ -55,6 +55,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -361,22 +363,28 @@ fun BloomNavBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(width = 60.dp, height = 32.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(accent.copy(alpha = pillAlpha)),
+                            .size(width = 64.dp, height = 34.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = null,
-                            tint = if (isActive) accent else TextSecondary,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(width = 58.dp, height = 32.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(accent.copy(alpha = pillAlpha)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = if (isActive) accent else TextSecondary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                         if (item.badgeCount > 0) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .offset(x = 2.dp, y = (-2).dp)
+                                    .offset(x = (-3).dp, y = (-2).dp)
                                     .size(18.dp)
                                     .clip(CircleShape)
                                     .background(Color.White)
@@ -389,7 +397,9 @@ fun BloomNavBar(
                                     text = item.badgeCount.coerceAtMost(9).toString(),
                                     color = Color.White,
                                     fontSize = 10.sp,
+                                    lineHeight = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                                 )
                             }
                         }
@@ -457,23 +467,28 @@ fun BloomNavRail(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(width = 56.dp, height = 32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(accent.copy(alpha = pillAlpha)),
+                    modifier = Modifier.size(width = 60.dp, height = 34.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = if (isActive) accent else TextSecondary,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(width = 56.dp, height = 32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(accent.copy(alpha = pillAlpha)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = if (isActive) accent else TextSecondary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                     if (item.badgeCount > 0) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .offset(x = 2.dp, y = (-2).dp)
+                                .offset(x = (-2).dp, y = (-2).dp)
                                 .size(18.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
@@ -486,7 +501,9 @@ fun BloomNavRail(
                                 text = item.badgeCount.coerceAtMost(9).toString(),
                                 color = Color.White,
                                 fontSize = 10.sp,
+                                lineHeight = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                             )
                         }
                     }

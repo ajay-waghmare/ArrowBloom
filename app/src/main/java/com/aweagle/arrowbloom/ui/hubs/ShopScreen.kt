@@ -8,11 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -77,6 +78,7 @@ import com.aweagle.arrowbloom.ui.components.ArrowCanvas
 import com.aweagle.arrowbloom.ui.design.BloomCard
 import com.aweagle.arrowbloom.ui.design.CapsulePill
 import com.aweagle.arrowbloom.ui.design.GhostButton
+import com.aweagle.arrowbloom.ui.design.GoldCoinGlyph
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
 import com.aweagle.arrowbloom.ui.design.SoftPill
@@ -86,8 +88,8 @@ import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.theme.GoldText
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.Palettes
-import com.aweagle.arrowbloom.ui.theme.StarGold
 import com.aweagle.arrowbloom.ui.theme.SurfaceBorder
+import com.aweagle.arrowbloom.ui.theme.SurfaceSoft
 import com.aweagle.arrowbloom.ui.theme.TextSecondary
 import java.text.NumberFormat
 
@@ -151,7 +153,7 @@ fun ShopScreen(
                 modifier = Modifier.weight(1f),
             )
             CapsulePill(
-                icon = { Icon(Icons.Filled.Star, contentDescription = null, tint = StarGold, modifier = Modifier.size(18.dp)) },
+                icon = { GoldCoinGlyph(size = 18.dp) },
                 text = coinsFmt,
                 onClick = null,
                 modifier = Modifier.clearAndSetSemantics { contentDescription = coinsA11y },
@@ -230,15 +232,15 @@ fun ShopScreen(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = previewStyle.tipTint,
                             contentColor = Color.White,
-                            disabledContainerColor = previewStyle.tipTint.copy(alpha = 0.35f),
-                            disabledContentColor = Color.White,
+                            disabledContainerColor = SurfaceSoft,
+                            disabledContentColor = TextSecondary,
                         ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        modifier = Modifier.width(150.dp).heightIn(min = 48.dp),
+                        modifier = Modifier.widthIn(min = 118.dp, max = 146.dp).heightIn(min = 48.dp),
                     ) {
                         if (!owned) {
-                            Icon(Icons.Filled.Star, contentDescription = null, tint = StarGold, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
+                            GoldCoinGlyph(size = 16.dp)
+                            Spacer(Modifier.width(5.dp))
                         }
                         Text(
                             text = when {
@@ -248,6 +250,8 @@ fun ShopScreen(
                             },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (!owned && !canAfford) {
@@ -264,6 +268,7 @@ fun ShopScreen(
 
         // Style carousel
         LazyRow(
+            modifier = Modifier.height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 2.dp),
         ) {
@@ -278,7 +283,8 @@ fun ShopScreen(
                     border = if (isPreviewed) BorderStroke(3.dp, st.tipTint) else BorderStroke(1.dp, SurfaceBorder),
                     shadowElevation = 3.dp,
                     modifier = Modifier
-                        .width(96.dp)
+                        .width(104.dp)
+                        .fillMaxHeight()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable {
                             vm.feedback.tap()
@@ -373,7 +379,10 @@ fun ShopScreen(
             )
         }
 
-        Spacer(Modifier.height(if (wc.width == WidthClass.EXPANDED) 24.dp else 92.dp))
+        Spacer(
+            Modifier
+                .then(if (wc.width == WidthClass.EXPANDED) Modifier.height(24.dp) else Modifier.navigationBarsPadding().height(100.dp)),
+        )
     }
     }
 }
@@ -386,7 +395,7 @@ private fun StyleArrowSwatch(style: ArrowStyle) {
             lineTo(size.width * 0.22f, size.height * 0.34f)
             lineTo(size.width * 0.62f, size.height * 0.34f)
         }
-        drawPath(stem, style.strokeColor, style = Stroke(width = 4.5f, cap = StrokeCap.Butt, join = StrokeJoin.Miter))
+        drawPath(stem, style.strokeColor, style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter))
         val head = Path().apply {
             moveTo(size.width * 0.86f, size.height * 0.34f)
             lineTo(size.width * 0.56f, size.height * 0.14f)

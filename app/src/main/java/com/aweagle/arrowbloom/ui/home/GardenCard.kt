@@ -42,6 +42,7 @@ import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
 import com.aweagle.arrowbloom.ui.design.PrimaryPill
 import com.aweagle.arrowbloom.ui.design.ProgressRing
+import com.aweagle.arrowbloom.ui.design.mix
 import com.aweagle.arrowbloom.ui.layout.LocalWindowClass
 import com.aweagle.arrowbloom.ui.layout.WidthClass
 import com.aweagle.arrowbloom.ui.pressable
@@ -73,7 +74,7 @@ fun GardenCard(state: GameUiState, vm: GameViewModel) {
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val narrowRingBelow = maxWidth < 340.dp
+                val narrowRingBelow = maxWidth < 245.dp
                 val gardenLabel = if (isEndless) {
                     stringResource(R.string.garden_endless_label)
                 } else {
@@ -140,9 +141,9 @@ fun GardenCard(state: GameUiState, vm: GameViewModel) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (wc.width == WidthClass.EXPANDED) 148.dp else 114.dp)
+                    .height(if (wc.width == WidthClass.EXPANDED) 148.dp else 118.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.verticalGradient(listOf(theme.tintTop, Color.White)))
+                    .background(Brush.verticalGradient(listOf(mix(theme.tintTop, 0.55f), Color.White)))
                     .clearAndSetSemantics {}
                     .pressable {
                         vm.feedback.tap()

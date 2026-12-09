@@ -82,6 +82,34 @@ fun wordArtSize(text: String, maxSize: Int = 58, maxWidth: Int = 330): Int {
 }
 
 @Composable
+fun GoldCoinGlyph(
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val r = this.size.minDimension / 2f
+        val rimWidth = (r * 0.14f).coerceAtLeast(1.5f)
+        drawCircle(
+            brush = Brush.verticalGradient(
+                0f to Color(0xFFFFE577),
+                1f to Color(0xFFFFB400),
+            ),
+            radius = r,
+        )
+        drawCircle(
+            color = Color(0xFFD68800),
+            radius = r - rimWidth * 0.5f,
+            style = Stroke(width = rimWidth),
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.42f),
+            radius = r * 0.28f,
+            center = Offset(r * 0.68f, r * 0.66f),
+        )
+    }
+}
+
+@Composable
 fun WordArt(
     text: String,
     modifier: Modifier = Modifier,

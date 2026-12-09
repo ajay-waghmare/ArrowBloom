@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -136,7 +138,8 @@ fun GardensScreen(
     val totalFmt = remember { NumberFormat.getIntegerInstance().format(Gardens.CAMPAIGN_LEVELS) }
     val wc = LocalWindowClass.current
     val maxColWidth = if (wc.width == WidthClass.EXPANDED) 720.dp else 640.dp
-    val bottomPad = if (wc.width == WidthClass.EXPANDED) 36.dp else 100.dp
+    val navInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPad = if (wc.width == WidthClass.EXPANDED) 36.dp else 100.dp + navInsetBottom
 
     Box(
         modifier = Modifier
@@ -341,6 +344,7 @@ fun GardensScreen(
                                         fontSize = 20.sp,
                                     )
                                 }
+                                Spacer(Modifier.width(8.dp))
                                 Icon(Icons.Filled.Star, contentDescription = null, tint = StarGold, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
@@ -403,12 +407,17 @@ private fun GardenChestTrack(
     val accent = LocalGardenTheme.current.accent
     val reduceMotion = LocalComfort.current.reduceMotion
 
-    Column(Modifier.fillMaxWidth()) {
-        BloomProgressBar(
-            fraction = if (entry.maxStars > 0) entry.stars.toFloat() / entry.maxStars else 0f,
-            color = accent,
-        )
-        Spacer(Modifier.height(8.dp))
+    Box(Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 19.dp, start = 20.dp, end = 20.dp),
+        ) {
+            BloomProgressBar(
+                fraction = if (entry.maxStars > 0) entry.stars.toFloat() / entry.maxStars else 0f,
+                color = accent,
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -516,7 +525,7 @@ private fun GardenLevelGrid(
                                 when {
                                     isCur -> accent
                                     unlocked -> SurfaceSoft
-                                    else -> SurfaceSoft.copy(alpha = 0.55f)
+                                    else -> Color.Transparent
                                 },
                             )
                             .clearAndSetSemantics { contentDescription = desc }

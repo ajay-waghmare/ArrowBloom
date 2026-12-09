@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayCircle
@@ -55,6 +57,7 @@ import com.aweagle.arrowbloom.data.Economy
 import com.aweagle.arrowbloom.ui.GameUiState
 import com.aweagle.arrowbloom.ui.GameViewModel
 import com.aweagle.arrowbloom.ui.design.GhostButton
+import com.aweagle.arrowbloom.ui.design.GoldCoinGlyph
 import com.aweagle.arrowbloom.ui.design.LocalComfort
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.ProgressRing
@@ -127,6 +130,8 @@ fun FailSheetOverlay(
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .then(if (isExpanded) Modifier.padding(24.dp) else Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(top = 34.dp)
                 .graphicsLayer {
                     alpha = appear.value.coerceIn(0f, 1f)
                     if (!reduceMotion && !isExpanded) {
@@ -193,21 +198,21 @@ fun FailSheetOverlay(
                                         disabledContainerColor = accent,
                                         disabledContentColor = Color.White,
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 56.dp)
                                         .alpha(if (state.adBusy) 0.45f else 1f),
                                 ) {
                                     Icon(Icons.Filled.PlayCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(5.dp))
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
                                         text = if (state.adBusy) {
                                             stringResource(R.string.ad_loading_wait)
                                         } else {
                                             stringResource(R.string.revive_ad_short)
                                         },
-                                        fontSize = 15.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -247,17 +252,17 @@ fun FailSheetOverlay(
                                     disabledContainerColor = Ink.copy(alpha = 0.05f),
                                     disabledContentColor = TextSecondary,
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 56.dp)
                                     .alpha(if (coinEnabled) 1f else 0.7f),
                             ) {
-                                GoldCoinGlyph(size = 18.dp)
-                                Spacer(Modifier.width(6.dp))
+                                GoldCoinGlyph(size = 17.dp)
+                                Spacer(Modifier.width(5.dp))
                                 Text(
                                     text = coinLabel,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -302,7 +307,7 @@ fun FailSheetOverlay(
                 announce = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (-54).dp),
+                    .offset(y = (-34).dp),
             )
         }
     }

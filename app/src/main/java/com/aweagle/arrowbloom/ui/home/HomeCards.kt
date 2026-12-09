@@ -31,9 +31,9 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarRate
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -84,12 +84,13 @@ import com.aweagle.arrowbloom.ui.design.BloomProgressBar
 import com.aweagle.arrowbloom.ui.design.CapsulePill
 import com.aweagle.arrowbloom.ui.design.ChestIcon
 import com.aweagle.arrowbloom.ui.design.GhostButton
+import com.aweagle.arrowbloom.ui.design.GoldCoinGlyph
 import com.aweagle.arrowbloom.ui.design.LocalComfort
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
-import com.aweagle.arrowbloom.ui.design.PrimaryPill
 import com.aweagle.arrowbloom.ui.design.SoftPill
 import com.aweagle.arrowbloom.ui.design.bloomTouchTarget
+import com.aweagle.arrowbloom.ui.design.mix
 import com.aweagle.arrowbloom.ui.design.bloomTween
 import com.aweagle.arrowbloom.ui.design.theme
 import com.aweagle.arrowbloom.ui.pressable
@@ -142,12 +143,7 @@ fun HomeCapsuleRow(state: GameUiState, vm: GameViewModel) {
         ) {
             CapsulePill(
                 icon = {
-                    Icon(
-                        Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = StarGold,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    GoldCoinGlyph(size = 18.dp)
                 },
                 text = coinsText,
                 onClick = { vm.selectTab(Screen.SHOP) },
@@ -273,12 +269,12 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
             .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Left: Daily Bloom card (weight 1.15f)
+        // Left: Daily Bloom card (weight 1.08f)
         Surface(
             shape = shape,
             color = Color.White,
             modifier = Modifier
-                .weight(1.15f)
+                .weight(1.08f)
                 .fillMaxHeight()
                 .graphicsLayer {
                     translationY = card1Rise.value * 24.dp.toPx()
@@ -296,7 +292,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                     .fillMaxHeight()
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(dailyTheme.tintTop, Color.White),
+                            colors = listOf(mix(dailyTheme.tintTop, 0.72f), Color.White),
                             start = Offset.Zero,
                             end = Offset(180f, 520f),
                         ),
@@ -304,14 +300,15 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                     .padding(14.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = stringResource(R.string.daily_number, state.dailyNumber).uppercase(),
                         color = dailyTheme.accent,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.08.sp,
-                        maxLines = 2,
+                        letterSpacing = 0.9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(10.dp))
                     if (state.dailyStreak > 0) {
@@ -323,7 +320,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                                 Icons.Filled.LocalFireDepartment,
                                 contentDescription = null,
                                 tint = HeartRed,
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                             Text(
                                 text = state.dailyStreak.toString(),
@@ -358,7 +355,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                             Icon(
                                 Icons.Filled.LocalFireDepartment,
                                 contentDescription = null,
-                                tint = TextMuted,
+                                tint = dailyTheme.accent.copy(alpha = 0.55f),
                                 modifier = Modifier.size(22.dp),
                             )
                             Text(
@@ -370,6 +367,8 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                                 color = TextSecondary,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -377,22 +376,51 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
 
                 Spacer(Modifier.height(12.dp))
                 val resumingDaily = state.hasSavedRun && state.savedRunMode == RunMode.DAILY
+                val showLucky2x = state.luckyChestReady && state.reveal.adOffers && BuildConfig.ADS_ENABLED && state.rewardedReady
                 CompositionLocalProvider(LocalGardenTheme provides dailyTheme) {
-                    if (state.dailyDoneToday) {
-                        SoftPill(
-                            text = stringResource(R.string.daily_done_stars, state.dailyStarsToday),
-                            onClick = { vm.selectTab(Screen.CALENDAR) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        )
-                    } else {
-                        PrimaryPill(
-                            text = if (resumingDaily) stringResource(R.string.continue_run) else stringResource(R.string.daily_play_short),
-                            onClick = {
-                                vm.feedback.tap()
-                                if (resumingDaily) vm.playOrContinue() else vm.startDaily()
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (state.dailyDoneToday) {
+                            SoftPill(
+                                text = stringResource(R.string.daily_done_stars, state.dailyStarsToday),
+                                onClick = { vm.selectTab(Screen.CALENDAR) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        } else {
+                            val pillShape = RoundedCornerShape(24.dp)
+                            Button(
+                                onClick = {
+                                    vm.feedback.tap()
+                                    if (resumingDaily) vm.playOrContinue() else vm.startDaily()
+                                },
+                                shape = pillShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = dailyTheme.accent,
+                                    contentColor = Color.White,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .shadow(
+                                        elevation = 10.dp,
+                                        shape = pillShape,
+                                        ambientColor = dailyTheme.accent.copy(alpha = 0.24f),
+                                        spotColor = dailyTheme.accent.copy(alpha = 0.24f),
+                                    ),
+                            ) {
+                                Text(
+                                    text = if (resumingDaily) stringResource(R.string.continue_run) else stringResource(R.string.daily_play_short),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        if (showLucky2x) {
+                            Spacer(Modifier.height(34.dp))
+                        }
                     }
                 }
             }
@@ -427,9 +455,11 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                 Text(
                     text = stringResource(R.string.lucky_chest_short).uppercase(),
                     color = GoldText,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.08.sp,
+                    letterSpacing = 0.9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
 
@@ -438,7 +468,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                 if (state.luckyChestReady) {
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(54.dp)
                             .drawBehind {
                                 drawCircle(
                                     color = PetalGold.copy(alpha = 0.20f),
@@ -448,7 +478,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                         contentAlignment = Alignment.Center,
                     ) {
                         ChestIcon(
-                            size = 40.dp,
+                            size = 38.dp,
                             open = false,
                             modifier = Modifier.rotate(chestWobble.value),
                         )
@@ -468,7 +498,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                                 containerColor = Color.White,
                                 contentColor = GoldText,
                             ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp),
@@ -477,16 +507,17 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                                 text = stringResource(R.string.lucky_open),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        if (state.reveal.adOffers && BuildConfig.ADS_ENABLED) {
-                            Spacer(Modifier.height(2.dp))
+                        if (state.reveal.adOffers && BuildConfig.ADS_ENABLED && state.rewardedReady) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = 34.dp)
                                     .alpha(if (state.adBusy) 0.4f else 1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .pressable(enabled = !state.adBusy) {
                                         vm.claimLuckyChest(doubled = true)
                                     },
@@ -497,6 +528,8 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                                     color = GoldText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
                                 )
                             }
@@ -729,7 +762,9 @@ fun HomeStatsRow(state: GameUiState) {
     val accent = LocalGardenTheme.current.accent
     val dailyAccent = Palettes.DAILY.accent
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         HomeStatCard(
@@ -760,10 +795,13 @@ private fun HomeStatCard(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    BloomCard(padding = 12.dp, modifier = modifier) {
+    BloomCard(padding = 12.dp, modifier = modifier.fillMaxHeight()) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = value,
@@ -777,9 +815,11 @@ private fun HomeStatCard(
             Text(
                 text = label,
                 color = TextSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
+                lineHeight = 14.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

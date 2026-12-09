@@ -50,4 +50,23 @@ class GardenCardTest {
         assertEquals(1, preview.arrows.size)
         assertNotNull(preview.getArrowById(1))
     }
+
+    @Test
+    fun cropBoardForPreview_shiftsWindowWhenTopLeftHasNoIntactArrows() {
+        val full = Board(
+            rows = 7,
+            cols = 7,
+            arrows = mapOf(
+                // Spans rows 0..4, cannot fit intact in top 3 rows
+                1 to Arrow(1, GridPos(0, 0), Direction.UP, listOf(GridPos(4, 0), GridPos(3, 0), GridPos(2, 0), GridPos(1, 0), GridPos(0, 0))),
+                // Fits completely in bottom-right 3x7 window (rows 4..6)
+                2 to Arrow(2, GridPos(5, 3), Direction.RIGHT, listOf(GridPos(5, 1), GridPos(5, 2), GridPos(5, 3))),
+            ),
+        )
+        val preview = cropBoardForPreview(full)
+        assertEquals(3, preview.rows)
+        assertEquals(7, preview.cols)
+        assertEquals(1, preview.arrows.size)
+        assertNotNull(preview.getArrowById(2))
+    }
 }

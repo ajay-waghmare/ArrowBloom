@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aweagle.arrowbloom.ui.theme.Ink
@@ -42,6 +44,7 @@ fun BloomChip(
     leading: (@Composable () -> Unit)? = null,
     text: String,
     popTrigger: Int = 0,
+    minWidth: Dp = 100.dp,
     textContent: (@Composable (Color) -> Unit)? = null,
 ) {
     val accent = LocalGardenTheme.current.accent
@@ -77,7 +80,7 @@ fun BloomChip(
                 scaleX = scale.value
                 scaleY = scale.value
             }
-            .defaultMinSize(minWidth = 100.dp)
+            .defaultMinSize(minWidth = minWidth)
             .heightIn(min = 40.dp)
             .then(
                 if (style == ChipStyle.Hot) {
@@ -106,6 +109,9 @@ fun BloomChip(
                 color = fgColor,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFeatureSettings = "tnum"),
             )
         }
