@@ -350,7 +350,8 @@ fun GameScreenWide(
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = "${chest.stars}/${chest.target}★",
+                                    // Ready: only the target, never "52/15★" (same fix as Celebration; 9 Dec 2026).
+                                    text = if (chest.ready) "${chest.target}★" else "${chest.stars}/${chest.target}★",
                                     color = TextSecondary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,

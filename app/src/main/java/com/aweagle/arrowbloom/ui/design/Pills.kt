@@ -77,18 +77,22 @@ fun BloomCard(
     padding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val accent = LocalGardenTheme.current.accent
+    val theme = LocalGardenTheme.current
+    val accent = theme.accent
     val shape = RoundedCornerShape(20.dp)
+    // The page fades to white at 55%, so below that a white card needs an edge of its own: a garden
+    // hairline plus a firmer shadow (0.08 vanished on real phones; Claude, 9 Dec 2026).
     Surface(
         shape = shape,
         color = Color.White,
+        border = BorderStroke(1.dp, theme.hairline),
         modifier = modifier
             .fillMaxWidth()
             .shadow(
                 elevation = 8.dp,
                 shape = shape,
-                ambientColor = accent.copy(alpha = 0.08f),
-                spotColor = accent.copy(alpha = 0.08f),
+                ambientColor = accent.copy(alpha = 0.10f),
+                spotColor = accent.copy(alpha = 0.18f),
             ),
     ) {
         Column(Modifier.padding(padding), content = content)

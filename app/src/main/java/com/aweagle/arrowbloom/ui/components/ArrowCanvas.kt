@@ -491,7 +491,7 @@ fun ArrowCanvas(
                     val bodyStroke = stroke * arrowStyle.strokeScale
                     val dotRadius = BoardGeometry.dotRadiusPx(cell, BoardGeometry.MAX_DOT_DP.dp.toPx())
                     val bloomRadPx = cell * BoardGeometry.BLOOM_RADIUS_CELL
-                    val resources = BoardRenderResources(bloomRadPx)
+                    val resources = BoardRenderResources(bloomRadPx, palette.petals.firstOrNull() ?: BoardRenderResources.DefaultPetal)
                     val sightlineDash = PathEffect.dashPathEffect(floatArrayOf(0.1f, 0.21f * cell), 0f)
                     val blockedDash = PathEffect.dashPathEffect(floatArrayOf(0.09f * cell, 0.11f * cell), 0f)
 

@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -196,6 +199,16 @@ fun GardenCard(state: GameUiState, vm: GameViewModel) {
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
+                    // The row opens Gardens when the chest is ready; the chevron says so (it looked like a
+                    // label next to the Lucky Chest card; Claude, 9 Dec 2026). Decorative: the row has the text.
+                    if (chestProgress.ready) {
+                        Icon(
+                            imageVector = Icons.Filled.ChevronRight,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             } else {
                 Spacer(Modifier.height(14.dp))

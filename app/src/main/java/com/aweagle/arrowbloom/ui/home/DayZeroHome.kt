@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -95,20 +97,25 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
         }
     }
 
-    Box(
+    // Settings sits at the top; the rest is one group centred in the space left, so a tall phone has no
+    // empty bottom third (seen on a 1080x2400 emulator; Claude, 9 Dec 2026). Short screens still scroll.
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .gardenScreenGround(theme)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal)),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val screenHeight = maxHeight
         Column(
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .heightIn(min = screenHeight)
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
         Row(
             modifier = Modifier
@@ -132,6 +139,7 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
             }
         }
 
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(4.dp))
         MiniFlower(size = 40.dp)
         Spacer(Modifier.height(8.dp))
@@ -191,14 +199,16 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val boardHeight = if (isExpanded) 216.dp else 166.dp
+                    // Room round the 3-row board for the hint glow and its two rings: at 166 dp with 8 dp
+                    // padding the rings were cut off by the rounded clip (Claude, 9 Dec 2026).
+                    val boardHeight = if (isExpanded) 228.dp else 188.dp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(boardHeight)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Brush.verticalGradient(listOf(theme.tintTop, Color.White)))
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Crossfade(
@@ -227,7 +237,7 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
                                 interactive = active,
                                 showZoomPill = false,
                                 boardSeq = seq,
-                                maxCellDp = if (isExpanded) 64.dp else 46.dp,
+                                maxCellDp = if (isExpanded) 60.dp else 42.dp,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -308,6 +318,7 @@ fun DayZeroHome(state: GameUiState, vm: GameViewModel) {
             fontSize = 14.sp,
             textAlign = TextAlign.Center,
         )
+        }
 
         Spacer(Modifier.height(28.dp))
     }

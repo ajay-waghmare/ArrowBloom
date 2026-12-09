@@ -687,7 +687,9 @@ private fun CelebrationWhiteCard(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "${outcome.chestAfter}/$target★",
+                        // A ready chest that is still unclaimed keeps its target while stars run past it;
+                        // "52/15★" read as a bug on device, so a ready chest shows only its target (9 Dec 2026).
+                        text = if (ready) "$target★" else "${outcome.chestAfter}/$target★",
                         color = TextSecondary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,

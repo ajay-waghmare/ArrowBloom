@@ -273,6 +273,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
         Surface(
             shape = shape,
             color = Color.White,
+            border = BorderStroke(1.dp, dailyTheme.hairline),
             modifier = Modifier
                 .weight(1.08f)
                 .fillMaxHeight()
@@ -283,8 +284,8 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                 .shadow(
                     elevation = 8.dp,
                     shape = shape,
-                    ambientColor = dailyTheme.accent.copy(alpha = 0.08f),
-                    spotColor = dailyTheme.accent.copy(alpha = 0.08f),
+                    ambientColor = dailyTheme.accent.copy(alpha = CARD_AMBIENT_ALPHA),
+                    spotColor = dailyTheme.accent.copy(alpha = CARD_SPOT_ALPHA),
                 ),
         ) {
             Column(
@@ -431,6 +432,7 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
         Surface(
             shape = shape,
             color = Color.White,
+            border = BorderStroke(1.dp, mix(LuckyGold, 0.30f)),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -441,13 +443,22 @@ fun DailyAndChestPair(state: GameUiState, vm: GameViewModel) {
                 .shadow(
                     elevation = 8.dp,
                     shape = shape,
-                    ambientColor = goldAccent.copy(alpha = 0.08f),
-                    spotColor = goldAccent.copy(alpha = 0.08f),
+                    ambientColor = goldAccent.copy(alpha = CARD_AMBIENT_ALPHA),
+                    spotColor = goldAccent.copy(alpha = CARD_SPOT_ALPHA),
                 ),
         ) {
+            // A warm gold wash, the chest's own colour, so this card reads as a card on the white page
+            // and pairs with the Daily card's pink wash (Claude, 9 Dec 2026: it was white on white).
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(mix(LuckyGold, 0.26f), Color.White),
+                            start = Offset.Zero,
+                            end = Offset(180f, 520f),
+                        ),
+                    )
                     .padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -824,3 +835,10 @@ private fun HomeStatCard(
         }
     }
 }
+
+/** Home card shadows: 0.08 vanished on a white page on real phones (Claude, 9 Dec 2026). */
+private const val CARD_AMBIENT_ALPHA = 0.10f
+private const val CARD_SPOT_ALPHA = 0.18f
+
+/** The Lucky Chest colour (PetalGold), for its card wash and border. */
+private val LuckyGold = Color(0xFFFFC94D)

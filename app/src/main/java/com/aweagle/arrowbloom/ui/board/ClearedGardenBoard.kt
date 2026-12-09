@@ -1,5 +1,6 @@
 package com.aweagle.arrowbloom.ui.board
 
+import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,8 @@ fun ClearedGardenBoard(
     bloomRadius: Float = 0.36f,
     ground: Boolean = true,
 ) {
+    // The garden's own petal colour (read here: a CompositionLocal cannot be read inside the draw block).
+    val petal = LocalGardenTheme.current.petals.firstOrNull() ?: BoardRenderResources.DefaultPetal
     val boxMod = modifier
         .clearAndSetSemantics {}
         .then(
@@ -59,7 +62,7 @@ fun ClearedGardenBoard(
                     )
                     val dotRadius = BoardGeometry.dotRadiusPx(cell, BoardGeometry.MAX_DOT_DP.dp.toPx())
                     val bloomRadPx = cell * bloomRadius
-                    val resources = BoardRenderResources(bloomRadPx)
+                    val resources = BoardRenderResources(bloomRadPx, petal)
                     val escapedArrows = board.arrows.values.filter { it.state == ArrowState.ESCAPED }
                     val heads = if (escapedArrows.isNotEmpty()) escapedArrows.map { it.head } else board.arrows.values.map { it.head }
                     val headSet = HashSet<GridPos>(heads.size).apply { addAll(heads) }

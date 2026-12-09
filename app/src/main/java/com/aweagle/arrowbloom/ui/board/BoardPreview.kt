@@ -62,7 +62,7 @@ fun BoardPreview(
                     val lineCol = if (arrowStyle == ArrowStyles.INK) palette.ink else arrowStyle.strokeColor
                     val headCol = if (arrowStyle == ArrowStyles.INK) palette.ink else arrowStyle.tipTint
                     val bloomRadPx = cell * BoardGeometry.BLOOM_RADIUS_CELL
-                    val resources = BoardRenderResources(bloomRadPx)
+                    val resources = BoardRenderResources(bloomRadPx, palette.petals.firstOrNull() ?: BoardRenderResources.DefaultPetal)
 
                     val escapedHeads = HashSet<com.aweagle.arrowbloom.engine.GridPos>()
                     for (a in board.arrows.values) {

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import com.aweagle.arrowbloom.engine.Arrow
 import com.aweagle.arrowbloom.engine.Board
 import com.aweagle.arrowbloom.engine.Direction
@@ -23,36 +24,20 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val BloomShadowColor = Color(0xFFA3204A)
-private val BloomPetalStroke = Color(0xFFEC6A96)
-private val BloomCoreStroke = Color(0xFFE6A000)
-
-private val BloomPetalStops = arrayOf(
-    0.0f to Color(0xFFFF6E9D),
-    0.6f to Color(0xFFFF97B8),
-    1.0f to Color(0xFFFFC6D8),
-)
-
-private val BloomCoreStops = arrayOf(
-    0.0f to Color(0xFFFFE899),
-    1.0f to Color(0xFFFFB21F),
-)
+/** The flower's centre: a gold ring round a white heart, the same in every garden. */
+private val BloomCoreGold = Color(0xFFFFC94D)
 
 /**
- * Reusable cached brushes and scratch objects created inside `drawWithCache` (or once per static
- * canvas) so active animations incur zero per-frame shader/path allocations.
+ * What the board needs to paint a flower, made once per canvas. Since 9 Dec 2026 (Ajay did not like the
+ * pink gradient bloom; Claude, option 1 of the flower options sheet) the flower is flat: five round petals
+ * in the garden's own petal colour ([petal], from `GardenPalette.petals`), no gradient, no shine, no
+ * shadow, so it matches the flat arrow lines and every garden looks its own.
  */
-class BoardRenderResources(val radiusPx: Float) {
-    val petalBrush: Brush = Brush.radialGradient(
-        colorStops = BloomPetalStops,
-        center = Offset.Zero,
-        radius = (radiusPx * 1.04f).coerceAtLeast(1f),
-    )
-    val coreBrush: Brush = Brush.radialGradient(
-        colorStops = BloomCoreStops,
-        center = Offset(-radiusPx * 0.072f, -radiusPx * 0.096f),
-        radius = (radiusPx * 0.45f).coerceAtLeast(1f),
-    )
+class BoardRenderResources(val radiusPx: Float, val petal: Color = DefaultPetal) {
+    companion object {
+        /** Today's pink, for a canvas that has no garden (and as the old default). */
+        val DefaultPetal = Color(0xFFFF8FB1)
+    }
 }
 
 object BoardPainter {
@@ -315,69 +300,47 @@ object BoardPainter {
         alpha: Float = 1f,
     ) {
         if (alpha <= 0.005f || scale <= 0.005f) return
+        // Flat garden blossom (9 Dec 2026): five round petals in the garden's petal colour round a gold ring
+        // and a white heart. Petals overlap a little so the flower reads as one shape even at 4 dp.
         val r = baseRadiusPx * scale
-        val rx = r * 0.37f
-        val ry = r * 0.54f
-        val ovalTopLeft = Offset(-rx, -r * 0.50f - ry)
-        val ovalSize = Size(rx * 2f, ry * 2f)
         val rotBase = BoardGeometry.bloomRotation(col, row).toFloat()
-        val strokeW = r * 0.05f
-
-        // Offset darker copy (15% alpha) rather than per-frame blur (S3 §3.2).
-        translate(left = cx, top = cy + cellPx * 0.03f) {
-            rotate(rotBase, pivot = Offset.Zero) {
-                for (i in 0 until 5) {
-                    rotate(i * 72f, pivot = Offset.Zero) {
-                        drawOval(
-                            color = BloomShadowColor,
-                            topLeft = ovalTopLeft,
-                            size = ovalSize,
-                            alpha = 0.15f * alpha,
-                        )
-                    }
-                }
-            }
-        }
-
+        val petalCenter = Offset(0f, -r * 0.5f)
+        val petalRadius = r * 0.46f
+        // A hairline in a deeper tone of the petal keeps a pale petal visible on a board of the same tint.
+        val edge = Stroke(width = (cellPx * 0.012f).coerceAtLeast(1f))
+        val edgeColor = lerp(resources.petal, Color(0xFF1D2A4D), 0.22f)
         translate(left = cx, top = cy) {
             rotate(rotBase, pivot = Offset.Zero) {
                 for (i in 0 until 5) {
                     rotate(i * 72f, pivot = Offset.Zero) {
-                        drawOval(
-                            brush = resources.petalBrush,
-                            topLeft = ovalTopLeft,
-                            size = ovalSize,
-                            alpha = alpha,
+                        drawCircle(color = resources.petal, radius = petalRadius, center = petalCenter, alpha = alpha)
+                    }
+                }
+                for (i in 0 until 5) {
+                    rotate(i * 72f, pivot = Offset.Zero) {
+                        drawCircle(
+                            color = edgeColor,
+                            radius = petalRadius,
+                            center = petalCenter,
+                            alpha = 0.35f * alpha,
+                            style = edge,
                         )
-                        drawOval(
-                            color = BloomPetalStroke,
-                            topLeft = ovalTopLeft,
-                            size = ovalSize,
-                            alpha = 0.50f * alpha,
-                            style = Stroke(strokeW),
+                    }
+                }
+                // Re-fill the petals so only their outer edge keeps the hairline, not the overlaps.
+                for (i in 0 until 5) {
+                    rotate(i * 72f, pivot = Offset.Zero) {
+                        drawCircle(
+                            color = resources.petal,
+                            radius = petalRadius - edge.width,
+                            center = petalCenter,
+                            alpha = alpha,
                         )
                     }
                 }
             }
-            drawCircle(
-                brush = resources.coreBrush,
-                radius = r * 0.30f,
-                center = Offset.Zero,
-                alpha = alpha,
-            )
-            drawCircle(
-                color = BloomCoreStroke,
-                radius = r * 0.30f,
-                center = Offset.Zero,
-                alpha = alpha,
-                style = Stroke(strokeW),
-            )
-            drawCircle(
-                color = Color.White,
-                radius = r * 0.09f,
-                center = Offset(-r * 0.09f, -r * 0.10f),
-                alpha = 0.75f * alpha,
-            )
+            drawCircle(color = BloomCoreGold, radius = r * 0.30f, center = Offset.Zero, alpha = alpha)
+            drawCircle(color = Color.White, radius = r * 0.14f, center = Offset.Zero, alpha = 0.9f * alpha)
         }
     }
 
