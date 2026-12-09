@@ -145,7 +145,10 @@
     <string name="ach_lvl_200">Blüten-Botaniker (200 Level)</string>
     <string name="ach_lvl_500">Großgärtner (Level 500 erreichen)</string>
     <string name="ach_lvl_1000">Weiser der tausend Blüten (Level 1.000)</string>
-    <string name="ach_lvl_2000">Meister aller Gärten (Level 2.000)</string>
+    <string name="ach_lvl_2000">Meister von 100 Gärten (Level 2.000)</string>
+    <string name="ach_lvl_10000">Gartenlegende (Level 10.000)</string>
+    <string name="ach_lvl_20000">Blütenweiser (Level 20.000)</string>
+    <string name="ach_lvl_40000">Meister aller Gärten (Level 40.000)</string>
     <string name="ach_perf_10">Ruhige Hand (10 × 5★ Perfekt)</string>
     <string name="ach_perf_50">Makelloser Taktiker (50 × 5★)</string>
     <string name="ach_arrow_500">Windrufer (500 Pfeile erblüht)</string>

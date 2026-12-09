@@ -39,6 +39,10 @@ object Achievements {
         AchievementDef("lvl_500", R.string.ach_lvl_500, AchievementMetric.HIGHEST_LEVEL, 500, 750, 5),
         AchievementDef("lvl_1000", R.string.ach_lvl_1000, AchievementMetric.HIGHEST_LEVEL, 1000, 1200, 8),
         AchievementDef("lvl_2000", R.string.ach_lvl_2000, AchievementMetric.HIGHEST_LEVEL, 2000, 2500, 12),
+        // The 40,000-level journey (9 Dec 2026): milestones past the original 2,000.
+        AchievementDef("lvl_10000", R.string.ach_lvl_10000, AchievementMetric.HIGHEST_LEVEL, 10_000, 5000, 15),
+        AchievementDef("lvl_20000", R.string.ach_lvl_20000, AchievementMetric.HIGHEST_LEVEL, 20_000, 8000, 20),
+        AchievementDef("lvl_40000", R.string.ach_lvl_40000, AchievementMetric.HIGHEST_LEVEL, 40_000, 15000, 30),
         AchievementDef("perf_10", R.string.ach_perf_10, AchievementMetric.PERFECT_CLEARS, 10, 180, 1),
         AchievementDef("perf_50", R.string.ach_perf_50, AchievementMetric.PERFECT_CLEARS, 50, 420, 3),
         AchievementDef("arrow_500", R.string.ach_arrow_500, AchievementMetric.ARROWS_ESCAPED, 500, 140, 1),

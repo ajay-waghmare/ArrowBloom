@@ -149,7 +149,10 @@
     <string name="ach_lvl_200">Botánico de pétalos (200 niveles)</string>
     <string name="ach_lvl_500">Gran jardinero (Nivel 500)</string>
     <string name="ach_lvl_1000">Sabio de mil flores (Nivel 1,000)</string>
-    <string name="ach_lvl_2000">Maestro de todos los jardines (Nivel 2,000)</string>
+    <string name="ach_lvl_2000">Maestro de 100 jardines (Nivel 2,000)</string>
+    <string name="ach_lvl_10000">Leyenda del jardín (Nivel 10,000)</string>
+    <string name="ach_lvl_20000">Sabio de las flores (Nivel 20,000)</string>
+    <string name="ach_lvl_40000">Maestro de todos los jardines (Nivel 40,000)</string>
     <string name="ach_perf_10">Pulso firme (10 × 5★ Perfectos)</string>
     <string name="ach_perf_50">Táctico impecable (50 × 5★)</string>
     <string name="ach_arrow_500">Llamador del viento (500 flechas)</string>

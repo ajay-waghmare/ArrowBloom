@@ -141,7 +141,10 @@
     <string name="ach_lvl_200">꽃잎 식물학자 (200레벨)</string>
     <string name="ach_lvl_500">대정원사 (500레벨 달성)</string>
     <string name="ach_lvl_1000">천 송이의 현자 (1,000레벨)</string>
-    <string name="ach_lvl_2000">모든 정원의 달인 (2,000레벨)</string>
+    <string name="ach_lvl_2000">100개 정원의 달인 (2,000레벨)</string>
+    <string name="ach_lvl_10000">정원의 전설 (10,000레벨)</string>
+    <string name="ach_lvl_20000">꽃의 현자 (20,000레벨)</string>
+    <string name="ach_lvl_40000">모든 정원의 달인 (40,000레벨)</string>
     <string name="ach_perf_10">안정된 손길 (5★ 퍼펙트 × 10)</string>
     <string name="ach_perf_50">완벽한 전략가 (5★ × 50)</string>
     <string name="ach_arrow_500">바람을 부르는 자 (화살 500개)</string>

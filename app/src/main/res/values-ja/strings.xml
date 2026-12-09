@@ -141,7 +141,10 @@
     <string name="ach_lvl_200">花びらの植物学者 (200 ステージ)</string>
     <string name="ach_lvl_500">大園芸家 (ステージ 500)</string>
     <string name="ach_lvl_1000">千花の賢者 (ステージ 1,000)</string>
-    <string name="ach_lvl_2000">全庭園の達人 (ステージ 2,000)</string>
+    <string name="ach_lvl_2000">100の庭園の達人 (ステージ 2,000)</string>
+    <string name="ach_lvl_10000">庭園の伝説 (ステージ 10,000)</string>
+    <string name="ach_lvl_20000">花の賢者 (ステージ 20,000)</string>
+    <string name="ach_lvl_40000">全庭園の達人 (ステージ 40,000)</string>
     <string name="ach_perf_10">確かな指先 (5★ パーフェクト × 10)</string>
     <string name="ach_perf_50">完璧な策士 (5★ × 50)</string>
     <string name="ach_arrow_500">風を呼ぶ者 (矢 500本)</string>

@@ -45,6 +45,23 @@ class V11EngagementRulesTest {
             bestCombo = 30,
             bestStreak = 30,
         )
+        // Since the 40,000-level journey (9 Dec 2026) three milestones lie past Level 2,000.
+        val beyond2000 = setOf("lvl_10000", "lvl_20000", "lvl_40000")
+        assertTrue(states.filter { it.def.id !in beyond2000 }.all { it.unlocked && it.claimable })
+        assertTrue(states.filter { it.def.id in beyond2000 }.none { it.unlocked })
+        assertEquals(beyond2000, states.filter { it.def.id in beyond2000 }.map { it.def.id }.toSet())
+    }
+
+    @Test fun achievements_allUnlockAtLevel40000() {
+        val states = Achievements.evaluate(
+            claimedIds = emptySet(),
+            levelsCleared = 40_000,
+            highestLevel = 40_000,
+            perfectClears = 60,
+            arrowsEscaped = 6000,
+            bestCombo = 30,
+            bestStreak = 30,
+        )
         assertTrue(states.all { it.unlocked && it.claimable })
     }
 

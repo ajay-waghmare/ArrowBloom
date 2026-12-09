@@ -163,7 +163,10 @@
     <string name="ach_lvl_200">Petal Botanist (200 levels)</string>
     <string name="ach_lvl_500">Grand Gardener (Reach Level 500)</string>
     <string name="ach_lvl_1000">Sage of a Thousand Blooms (Level 1,000)</string>
-    <string name="ach_lvl_2000">Master of All Gardens (Level 2,000)</string>
+    <string name="ach_lvl_2000">Master of 100 Gardens (Level 2,000)</string>
+    <string name="ach_lvl_10000">Garden Legend (Level 10,000)</string>
+    <string name="ach_lvl_20000">Bloom Sage (Level 20,000)</string>
+    <string name="ach_lvl_40000">Master of All Gardens (Level 40,000)</string>
     <string name="ach_perf_10">Steady Hand (10 × 5★ Perfects)</string>
     <string name="ach_perf_50">Zero-Flaw Tactician (50 × 5★)</string>
     <string name="ach_arrow_500">Wind Caller (500 arrows bloomed)</string>

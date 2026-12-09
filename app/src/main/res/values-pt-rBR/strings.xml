@@ -149,7 +149,10 @@
     <string name="ach_lvl_200">Botânico de Pétalas (200 fases)</string>
     <string name="ach_lvl_500">Grande Jardineiro (Fase 500)</string>
     <string name="ach_lvl_1000">Sábio de Mil Flores (Fase 1.000)</string>
-    <string name="ach_lvl_2000">Mestre de Todos os Jardins (Fase 2.000)</string>
+    <string name="ach_lvl_2000">Mestre de 100 Jardins (Fase 2.000)</string>
+    <string name="ach_lvl_10000">Lenda do Jardim (Fase 10.000)</string>
+    <string name="ach_lvl_20000">Sábio das Flores (Fase 20.000)</string>
+    <string name="ach_lvl_40000">Mestre de Todos os Jardins (Fase 40.000)</string>
     <string name="ach_perf_10">Mão Firme (10 × 5★ Perfeitas)</string>
     <string name="ach_perf_50">Estrategista Impecável (50 × 5★)</string>
     <string name="ach_arrow_500">Chamador dos Ventos (500 setas)</string>

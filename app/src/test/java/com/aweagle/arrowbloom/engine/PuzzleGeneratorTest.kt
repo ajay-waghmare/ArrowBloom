@@ -83,6 +83,25 @@ class PuzzleGeneratorTest {
         }
     }
 
+    /** The 40,000-level journey (9 Dec 2026): season starts, peaks, the floor ramp, the last level and Infinite Bloom. */
+    @Test fun journey_2001_to_40001_isWellFormedAndSolvable() {
+        val milestones = listOf(2_001, 2_015, 2_190, 2_200, 2_201, 3_333, 5_000, 7_777, 10_000, 12_190,
+            15_000, 20_000, 25_005, 30_000, 35_190, 39_999, 40_000, 40_001, 40_020, 55_555)
+        for (level in milestones) {
+            val board = PuzzleGenerator.generateLevel(level)
+            assertWellFormed(board, "journey $level")
+            assertTrue("journey $level solvable", PuzzleSolver.isSolvable(board))
+            assertTrue("journey $level arrows=${board.totalArrows}", board.totalArrows >= 12)
+        }
+    }
+
+    @Test fun generation_isFastEnoughForATap_inTheLateJourney() {
+        val start = System.nanoTime()
+        for (level in 39_981..40_000) PuzzleGenerator.generateLevel(level)
+        val perBoardMs = (System.nanoTime() - start) / 1_000_000.0 / 20
+        assertTrue("per board $perBoardMs ms", perBoardMs < 400)
+    }
+
     @Test fun generation_isFastEnoughForATap() {
         val start = System.nanoTime()
         for (level in 101..120) PuzzleGenerator.generateLevel(level)

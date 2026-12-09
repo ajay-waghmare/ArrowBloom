@@ -36,8 +36,20 @@ data class Garden(
 object Gardens {
 
     const val LEVELS_PER_GARDEN = 20
-    const val CAMPAIGN_LEVELS = 2000
+
+    /**
+     * 40,000 numbered levels in 2,000 gardens, then Infinite Bloom (Ajay, 9 Dec 2026: "at least 20k to 40k
+     * levels"). Levels 1–2,000 are the 1.0.x journey and stay exactly as shipped (GardensTest pins them with a
+     * SHA-256); gardens 100–1,999 run in seasons of ten gardens, see [buildSeasonGarden].
+     */
+    const val CAMPAIGN_LEVELS = 40_000
     const val TOTAL_STRUCTURED_GARDENS = CAMPAIGN_LEVELS / LEVELS_PER_GARDEN
+
+    /** Gardens of the original 2,000-level journey; their difficulty curve must never move. */
+    private const val V1_GARDENS = 100
+
+    /** Gardens per season after the original journey: each season eases in, then climbs to the hardest boards. */
+    private const val SEASON_GARDENS = 10
     private const val ROWS_PER_COL = 1.34f
     private val EARLY_SHAPES = listOf(BoardShape.HEART, BoardShape.FLOWER, BoardShape.DIAMOND, BoardShape.CIRCLE)
     private val ADVANCED_SHAPES = listOf(
@@ -74,10 +86,12 @@ object Gardens {
     )
 
     private fun buildExtendedGarden(index: Int): Garden {
+        if (index >= V1_GARDENS) return buildSeasonGarden(index)
         val first = index * LEVELS_PER_GARDEN + 1
         val last = (index + 1) * LEVELS_PER_GARDEN
-        // Smooth progressive curve from Chapter 5 (L101) up to Chapter 99 (L2000).
-        val p = ((index - 5).toFloat() / (TOTAL_STRUCTURED_GARDENS - 6).toFloat()).coerceIn(0f, 1f)
+        // Smooth progressive curve from Chapter 5 (L101) up to Chapter 99 (L2000). The denominator is the
+        // 1.0.x one on purpose: changing it would re-generate every board a player has already seen.
+        val p = ((index - 5).toFloat() / (V1_GARDENS - 6).toFloat()).coerceIn(0f, 1f)
         val colsStart = (11 + (p * 2.5f)).roundToInt().coerceIn(11, 13)
         val colsEnd = (12 + (p * 2.1f)).roundToInt().coerceIn(12, 14)
         val maxLenStart = (9 + (p * 5.0f)).roundToInt().coerceIn(9, 14)
@@ -112,6 +126,39 @@ object Gardens {
         )
     }
 
+    /**
+     * Gardens 100–1,999 (levels 2,001–40,000). A season is [SEASON_GARDENS] gardens (200 levels): its first
+     * garden is a breather and its last is as hard as the end of the original journey, so a long session
+     * keeps a rhythm instead of sitting at maximum difficulty. Over the first 50 seasons (10,000 levels) the
+     * floor rises a little. Every value stays inside the ranges gardens 5–99 already ship with
+     * (cols 11–14, length 3–18, fill 0.86–0.95, attempts 4–6), so the generator is never asked for
+     * anything new.
+     */
+    private fun buildSeasonGarden(index: Int): Garden {
+        val first = index * LEVELS_PER_GARDEN + 1
+        val last = (index + 1) * LEVELS_PER_GARDEN
+        val k = index - V1_GARDENS
+        val q = (k % SEASON_GARDENS) / (SEASON_GARDENS - 1).toFloat()
+        val r = ((k / SEASON_GARDENS) / 50f).coerceIn(0f, 1f)
+        return Garden(
+            index = index,
+            nameRes = ROTATING_GARDEN_NAMES[index % ROTATING_GARDEN_NAMES.size],
+            tier = (index / 10) + 1,
+            firstLevel = first,
+            lastLevel = last,
+            colsStart = (11 + q * 2f).roundToInt().coerceIn(11, 13),
+            colsEnd = (12 + q * 2f).roundToInt().coerceIn(12, 14),
+            minLength = if (q > 0.5f) 4 else 3,
+            maxLengthStart = (9 + q * 4f + r).roundToInt().coerceIn(9, 14),
+            maxLengthEnd = (12 + q * 5f + r).roundToInt().coerceIn(12, 18),
+            fillStart = (0.86f + q * 0.05f + r * 0.01f).coerceAtMost(0.93f),
+            fillEnd = (0.89f + q * 0.05f + r * 0.01f).coerceAtMost(0.95f),
+            straightness = (0.42f - q * 0.15f - r * 0.02f).coerceAtLeast(0.25f),
+            attempts = 4 + (if (q > 0.4f) 1 else 0) + (if (q > 0.8f) 1 else 0),
+            inwardBias = (0.70f + q * 0.20f + r * 0.02f).coerceAtMost(0.92f),
+        )
+    }
+
     val ALL: List<Garden> = buildList {
         addAll(CORE_EARLY)
         for (i in 5 until TOTAL_STRUCTURED_GARDENS) add(buildExtendedGarden(i))
@@ -136,7 +183,12 @@ object Gardens {
         )
     }
 
-    fun forLevel(level: Int): Garden = ALL.firstOrNull { level in it.firstLevel..it.lastLevel } ?: ALL.last()
+    /** O(1): gardens are contiguous runs of [LEVELS_PER_GARDEN]; 2,001 of them made the old linear scan worth removing. */
+    fun forLevel(level: Int): Garden = when {
+        level <= 1 -> ALL.first()
+        level > CAMPAIGN_LEVELS -> ALL.last()
+        else -> ALL[(level - 1) / LEVELS_PER_GARDEN]
+    }
 
     fun shapeFor(level: Int): BoardShape {
         if (level <= 2 || level % 5 != 0) return BoardShape.RECT
