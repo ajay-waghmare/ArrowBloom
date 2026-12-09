@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -63,10 +64,9 @@ fun StatusRow(
     onDebugAutoTap: () -> Unit,
     onDebugWrongTap: () -> Unit,
 ) {
-    val res = LocalContext.current.resources
     val accent = LocalGardenTheme.current.accent
     val comfort = LocalComfort.current
-    val compactChain = comfort.largerText || LocalDensity.current.fontScale >= 1.3f
+    val compactChain = comfort.largerText || LocalDensity.current.fontScale >= 1.3f || state.maxHeartsThisRun > 3
 
     var breakIdx by remember(state.boardSeq) { mutableIntStateOf(-1) }
     var lastBreakSeq by remember(state.boardSeq) { mutableLongStateOf(-1L) }
@@ -152,7 +152,7 @@ fun StatusRowLeftAligned(
 ) {
     val accent = LocalGardenTheme.current.accent
     val comfort = LocalComfort.current
-    val compactChain = comfort.largerText || LocalDensity.current.fontScale >= 1.3f
+    val compactChain = comfort.largerText || LocalDensity.current.fontScale >= 1.3f || state.maxHeartsThisRun > 3
 
     var breakIdx by remember(state.boardSeq) { mutableIntStateOf(-1) }
     var lastBreakSeq by remember(state.boardSeq) { mutableLongStateOf(-1L) }
@@ -228,6 +228,7 @@ private fun ArrowsLeftChip(
     val arrowsDesc = res.getQuantityString(R.plurals.arrows_left, remainingArrows, remainingArrows)
     BloomChip(
         style = ChipStyle.Normal,
+        minWidth = 72.dp,
         leading = {
             Icon(
                 imageVector = Icons.Filled.NorthEast,
@@ -305,6 +306,8 @@ private fun ChainStatusChip(
                     fontSize = fontSize,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
@@ -315,6 +318,8 @@ private fun ChainStatusChip(
                 fontSize = fontSize,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFeatureSettings = "tnum"),
             )
         }

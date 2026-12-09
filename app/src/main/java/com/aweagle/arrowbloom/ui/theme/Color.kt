@@ -51,7 +51,7 @@ data class GardenPalette(
 
 object Palettes {
     val MEADOW = GardenPalette(Color(0xFFE6F4E9), Color(0xFFFAFDFB), Color(0xFF237A4B), petals = listOf(Color(0xFF3DBE7A), PetalPink, PetalGold))
-    val ORCHARD = GardenPalette(Color(0xFFFFEEDC), Color(0xFFFFFCF8), Color(0xFFB85A12), petals = listOf(Color(0xFFFF9A3D), PetalPink, PetalGold))
+    val ORCHARD = GardenPalette(Color(0xFFFFF2E6), Color(0xFFFFFCF9), Color(0xFFC2410C), petals = listOf(Color(0xFFFF8C38), PetalPink, PetalGold))
     val LAGOON = GardenPalette(Color(0xFFE2EEFD), Color(0xFFFAFCFF), Color(0xFF2563EB), petals = listOf(Color(0xFF5B9BFF), Color(0xFF5CE1E6), PetalGold))
     val DUSK = GardenPalette(Color(0xFFEDE7FA), Color(0xFFFCFBFF), Color(0xFF6A3FC4), petals = listOf(Color(0xFFA77BFF), PetalPink, PetalGold))
     val AURORA = GardenPalette(Color(0xFFE0F4F1), Color(0xFFFAFEFD), Color(0xFF0B7C75), petals = listOf(Color(0xFF2FD1C4), Color(0xFF8BE36B), PetalGold))

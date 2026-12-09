@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,7 +65,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -95,6 +93,7 @@ import com.aweagle.arrowbloom.ui.design.BloomProgressBar
 import com.aweagle.arrowbloom.ui.design.CelebrationBackground
 import com.aweagle.arrowbloom.ui.design.ChestIcon
 import com.aweagle.arrowbloom.ui.design.GardenTheme
+import com.aweagle.arrowbloom.ui.design.GoldCoinGlyph
 import com.aweagle.arrowbloom.ui.design.LocalComfort
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
@@ -145,31 +144,6 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
-}
-
-@Composable
-internal fun GoldCoinGlyph(size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(size)) {
-        val r = this.size.minDimension / 2f
-        val rimWidth = (r * 0.14f).coerceAtLeast(1.5f)
-        drawCircle(
-            brush = Brush.verticalGradient(
-                0f to Color(0xFFFFE577),
-                1f to Color(0xFFFFB400),
-            ),
-            radius = r,
-        )
-        drawCircle(
-            color = Color(0xFFD68800),
-            radius = r - rimWidth * 0.5f,
-            style = Stroke(width = rimWidth),
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.42f),
-            radius = r * 0.28f,
-            center = Offset(r * 0.68f, r * 0.66f),
-        )
-    }
 }
 
 @Composable
@@ -462,8 +436,8 @@ fun CelebrationOverlay(
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false),
-                    contentAlignment = Alignment.TopCenter,
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
                 ) {
                     CelebrationWhiteCard(
                         outcome = outcome,
@@ -479,7 +453,7 @@ fun CelebrationOverlay(
                     )
                 }
 
-                Spacer(Modifier.weight(1f).defaultMinSize(minHeight = 12.dp))
+                Spacer(Modifier.height(12.dp))
 
                 CelebrationFooterContent(
                     outcome = outcome,
@@ -550,7 +524,7 @@ private fun CelebrationHeaderContent(
         }
     }
 
-    Box(modifier = Modifier.offset(y = (-14).dp)) {
+    Box(modifier = Modifier.offset(y = (-10).dp)) {
         StarArc(
             filled = outcome.stars,
             landed = starArcLanded,
@@ -559,7 +533,7 @@ private fun CelebrationHeaderContent(
     }
 
     if (checkParts.isNotEmpty() || (outcome.mode == RunMode.DAILY && outcome.usedShield)) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         Column(
             modifier = Modifier.alpha(checksAlpha),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -628,7 +602,7 @@ private fun CelebrationWhiteCard(
         ) {
             val cols = state.board.cols.coerceAtLeast(1)
             val rows = state.board.rows.coerceAtLeast(1)
-            val maxBoardHeight = (maxCardHeight - 134.dp).coerceIn(110.dp, 260.dp)
+            val maxBoardHeight = (maxCardHeight - 134.dp).coerceIn(72.dp, 260.dp)
             val maxInnerW = min(276.dp, (maxCardWidth - 56.dp).coerceAtLeast(120.dp))
             val maxInnerH = (maxBoardHeight - 24.dp).coerceAtLeast(80.dp)
             val cellDp = min(36.dp, min(maxInnerW / cols, maxInnerH / rows))

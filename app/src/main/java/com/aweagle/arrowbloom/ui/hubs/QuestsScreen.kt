@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aweagle.arrowbloom.BuildConfig
@@ -70,6 +74,7 @@ import com.aweagle.arrowbloom.ui.Screen
 import com.aweagle.arrowbloom.ui.design.BloomCard
 import com.aweagle.arrowbloom.ui.design.BloomProgressBar
 import com.aweagle.arrowbloom.ui.design.CapsulePill
+import com.aweagle.arrowbloom.ui.design.GoldCoinGlyph
 import com.aweagle.arrowbloom.ui.design.GoldProgressBar
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
 import com.aweagle.arrowbloom.ui.design.NunitoBlack
@@ -155,7 +160,7 @@ fun QuestsScreen(
                 modifier = Modifier.weight(1f),
             )
             CapsulePill(
-                icon = { Icon(Icons.Filled.Star, contentDescription = null, tint = StarGold, modifier = Modifier.size(18.dp)) },
+                icon = { GoldCoinGlyph(size = 18.dp) },
                 text = coinsFmt,
                 onClick = { vm.selectTab(Screen.SHOP) },
                 modifier = Modifier.clearAndSetSemantics { contentDescription = coinsA11y },
@@ -225,7 +230,10 @@ fun QuestsScreen(
             }
         }
 
-        Spacer(Modifier.height(if (wc.width == WidthClass.EXPANDED) 24.dp else 92.dp))
+        Spacer(
+            Modifier
+                .then(if (wc.width == WidthClass.EXPANDED) Modifier.height(24.dp) else Modifier.navigationBarsPadding().height(100.dp)),
+        )
     }
     }
 }
@@ -296,11 +304,22 @@ private fun QuestRowCard(
                 }
                 qp.claimable -> {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CompositionLocalProvider(LocalGardenTheme provides meadowTheme) {
-                            PrimaryPill(
+                        Button(
+                            onClick = onClaim,
+                            shape = RoundedCornerShape(22.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = meadowTheme.accent,
+                                contentColor = Color.White,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.widthIn(min = 84.dp, max = 112.dp).heightIn(min = 44.dp),
+                        ) {
+                            Text(
                                 text = stringResource(R.string.claim_free),
-                                onClick = onClaim,
-                                modifier = Modifier.width(104.dp).heightIn(min = 48.dp),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         if (showAd2x) {
@@ -332,7 +351,7 @@ private fun QuestRowCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Icon(Icons.Filled.Star, contentDescription = null, tint = StarGold, modifier = Modifier.size(14.dp))
+                            GoldCoinGlyph(size = 15.dp)
                             Text(qp.quest.rewardCoins.toString(), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             if (qp.quest.rewardHints > 0) {
                                 Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
@@ -382,8 +401,11 @@ private fun AchievementRowCard(
                         color = Ink,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         text = stringResource(
                             R.string.quests_done_of,
@@ -400,11 +422,22 @@ private fun AchievementRowCard(
             when {
                 ach.claimed -> Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.claimed_label), tint = meadowTheme.accent)
                 ach.claimable -> {
-                    CompositionLocalProvider(LocalGardenTheme provides meadowTheme) {
-                        PrimaryPill(
+                    Button(
+                        onClick = onClaim,
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = meadowTheme.accent,
+                            contentColor = Color.White,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.widthIn(min = 82.dp, max = 108.dp).heightIn(min = 44.dp),
+                    ) {
+                        Text(
                             text = stringResource(R.string.claim_free),
-                            onClick = onClaim,
-                            modifier = Modifier.width(96.dp).heightIn(min = 48.dp),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

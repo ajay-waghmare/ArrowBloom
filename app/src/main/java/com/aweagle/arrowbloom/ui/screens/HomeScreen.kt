@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -68,7 +70,8 @@ fun HomeScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         val maxColWidth = if (wc.width == WidthClass.EXPANDED) 1120.dp else 640.dp
-        val bottomContentPad = if (wc.width == WidthClass.EXPANDED) 36.dp else 100.dp
+        val navInsetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val bottomContentPad = if (wc.width == WidthClass.EXPANDED) 36.dp else 100.dp + navInsetBottom
 
         LazyColumn(
             state = listState,

@@ -28,8 +28,9 @@ fun nextChestTarget(
 }
 
 /**
- * Crops [board] to its top-left [maxRows] x [maxCols] region for the Garden Card mini preview.
- * Keeps arrows whose contiguous cells fall inside the cropped rectangle with valid heads.
+ * Crops [board] to a contiguous [maxRows] x [maxCols] region for the Garden Card mini preview.
+ * Prefers top-left intact arrows cleanly; only falls back to scanning a richer window or
+ * trimming paths if top-left has zero complete arrows, preventing severed stub tails.
  */
 fun cropBoardForPreview(
     board: Board,
@@ -38,12 +39,40 @@ fun cropBoardForPreview(
 ): Board {
     val rows = minOf(board.rows, maxRows).coerceAtLeast(1)
     val cols = minOf(board.cols, maxCols).coerceAtLeast(1)
+
+    fun intactArrowsIn(r0: Int, c0: Int): Map<Int, Arrow> {
+        val out = linkedMapOf<Int, Arrow>()
+        for ((id, arrow) in board.arrows) {
+            if (arrow.body.all { it.row in r0 until (r0 + rows) && it.col in c0 until (c0 + cols) }) {
+                out[id] = if (r0 == 0 && c0 == 0) arrow else arrow.copy(
+                    head = GridPos(arrow.head.row - r0, arrow.head.col - c0),
+                    body = arrow.body.map { GridPos(it.row - r0, it.col - c0) },
+                )
+            }
+        }
+        return out
+    }
+
+    val topLeftIntact = intactArrowsIn(0, 0)
+    if (topLeftIntact.isNotEmpty()) {
+        return Board(rows = rows, cols = cols, arrows = topLeftIntact, shape = board.shape)
+    }
+
+    var bestWindow: Map<Int, Arrow> = emptyMap()
+    for (r0 in 0..(board.rows - rows)) {
+        for (c0 in 0..(board.cols - cols)) {
+            val candidate = intactArrowsIn(r0, c0)
+            if (candidate.size > bestWindow.size) {
+                bestWindow = candidate
+            }
+        }
+    }
+    if (bestWindow.isNotEmpty()) {
+        return Board(rows = rows, cols = cols, arrows = bestWindow, shape = board.shape)
+    }
+
     val cropped = linkedMapOf<Int, Arrow>()
     for ((id, arrow) in board.arrows) {
-        if (arrow.body.all { it.row in 0 until rows && it.col in 0 until cols }) {
-            cropped[id] = arrow
-            continue
-        }
         val runs = mutableListOf<List<GridPos>>()
         var cur = mutableListOf<GridPos>()
         for (cell in arrow.body) {

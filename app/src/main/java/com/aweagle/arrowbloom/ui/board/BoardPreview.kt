@@ -44,13 +44,18 @@ fun BoardPreview(
                 val density = this
 
                 offscreenScope.draw(density, layoutDirection, canvas, size) {
-                    val (cell, ox, oy) = BoardGeometry.boardOriginAndCell(
-                        width = size.width,
-                        height = size.height,
+                    val insetPx = 6.dp.toPx()
+                    val availW = (size.width - insetPx * 2f).coerceAtLeast(1f)
+                    val availH = (size.height - insetPx * 2f).coerceAtLeast(1f)
+                    val (cell, innerOx, innerOy) = BoardGeometry.boardOriginAndCell(
+                        width = availW,
+                        height = availH,
                         cols = board.cols,
                         rows = board.rows,
                         maxCellPx = BoardGeometry.MAX_CELL_DP.dp.toPx(),
                     )
+                    val ox = insetPx + innerOx
+                    val oy = insetPx + innerOy
                     val dotRadius = BoardGeometry.dotRadiusPx(cell, BoardGeometry.MAX_DOT_DP.dp.toPx())
                     val stroke = BoardGeometry.strokeWidthPx(cell, BoardGeometry.MAX_STROKE_DP.dp.toPx())
                     val bodyStroke = stroke * arrowStyle.strokeScale

@@ -20,14 +20,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MotionPhotosOff
@@ -55,9 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.aweagle.arrowbloom.BuildConfig
 import com.aweagle.arrowbloom.R
@@ -68,12 +71,12 @@ import com.aweagle.arrowbloom.ui.IconButton
 import com.aweagle.arrowbloom.ui.design.BloomToggle
 import com.aweagle.arrowbloom.ui.design.GhostButton
 import com.aweagle.arrowbloom.ui.design.LocalGardenTheme
+import com.aweagle.arrowbloom.ui.design.NunitoBlack
 import com.aweagle.arrowbloom.ui.design.SettingsRow
 import com.aweagle.arrowbloom.ui.design.bloomTouchTarget
 import com.aweagle.arrowbloom.ui.design.gardenScreenGround
 import com.aweagle.arrowbloom.ui.design.theme
 import com.aweagle.arrowbloom.ui.hubs.QuestClaimRules
-import com.aweagle.arrowbloom.ui.theme.AccentError
 import com.aweagle.arrowbloom.ui.theme.ArrowBloomTheme
 import com.aweagle.arrowbloom.ui.theme.Ink
 import com.aweagle.arrowbloom.ui.theme.Palettes
@@ -150,6 +153,7 @@ fun SettingsScreen(
             val pickerState = rememberTimePickerState(initialHour = initH, initialMinute = initM)
             AlertDialog(
                 onDismissRequest = { showTimePicker = false },
+                containerColor = Color.White,
                 confirmButton = {
                     androidx.compose.material3.TextButton(
                         onClick = {
@@ -223,13 +227,15 @@ private fun SettingsContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.bloomTouchTarget()) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = theme.accent)
+                Icon(Icons.Filled.ChevronLeft, contentDescription = stringResource(R.string.back), tint = theme.accent, modifier = Modifier.size(30.dp))
             }
             Spacer(Modifier.width(4.dp))
             Text(
                 text = stringResource(R.string.settings),
                 color = Ink,
-                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = NunitoBlack,
+                fontWeight = FontWeight.Black,
+                fontSize = 26.sp,
             )
         }
 
@@ -332,7 +338,7 @@ private fun SettingsContent(
                 ) {
                     Text(
                         text = stringResource(R.string.notif_blocked_hint),
-                        color = AccentError,
+                        color = theme.accent,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

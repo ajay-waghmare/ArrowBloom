@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -96,6 +98,7 @@ private val SHIELD_NAVY = Color(0xFF2B4C7E)
  * Daily Bloom Almanac hub (S6 §3.2, F5): streak hero card, locale-aware month calendar with repair
  * day and shield history, legend, and selected past archive / repair actions.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     state: GameUiState,
@@ -357,10 +360,10 @@ fun CalendarScreen(
             }
 
             // Legend
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     MiniFlower(size = 18.dp, petal = Palettes.DAILY.petals.first())
@@ -440,7 +443,10 @@ fun CalendarScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (wc.width == WidthClass.EXPANDED) 24.dp else 92.dp))
+            Spacer(
+                Modifier
+                    .then(if (wc.width == WidthClass.EXPANDED) Modifier.height(24.dp) else Modifier.navigationBarsPadding().height(100.dp)),
+            )
         }
         }
     }
