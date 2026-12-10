@@ -200,6 +200,12 @@
     <string name="coach_l1_body">가리키는 방향으로 날아갑니다.</string>
     <string name="coach_blocked_title">앞에 무언가 막고 있어요.</string>
     <string name="coach_blocked_body">앞에 있는 화살표를 먼저 치우세요. 부딪히면 하트가 줄어듭니다.</string>
+    <string name="coach_l1b_title">좋아요! 화살표를 모두 없애세요.</string>
+    <string name="coach_l1b_body">날아간 화살표마다 판 가장자리에 꽃이 핍니다.</string>
+    <string name="coach_hearts_title">하트는 3개예요.</string>
+    <string name="coach_hearts_body">막힌 화살표를 누르면 하나가 줄어요. 잘 보고 누르세요.</string>
+    <string name="coach_hint_title">막혔나요? 전구를 누르세요.</string>
+    <string name="coach_hint_body">날아갈 수 있는 화살표를 밝혀 줘요. 힌트를 쓰면 별이 하나 줄어요.</string>
     <string name="garden_label">정원 %1$d · %2$s</string>
     <string name="garden_endless_label">끝없는 정원</string>
     <string name="garden_position">이 정원의 %1$d / %2$d</string>

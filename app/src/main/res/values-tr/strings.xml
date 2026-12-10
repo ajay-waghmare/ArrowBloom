@@ -204,6 +204,12 @@
     <string name="coach_l1_body">Gösterdiği yöne doğru dışarı uçar.</string>
     <string name="coach_blocked_title">Önünde bir şey var.</string>
     <string name="coach_blocked_body">Önce önündeki oku temizle. Çarpmak bir kalp götürür.</string>
+    <string name="coach_l1b_title">Harika! Tüm okları temizle.</string>
+    <string name="coach_l1b_body">Dışarı uçan her ok, tahtanın kenarında bir çiçek açtırır.</string>
+    <string name="coach_hearts_title">Üç kalbin var.</string>
+    <string name="coach_hearts_body">Engellenmiş bir oka dokunmak bir kalbe mal olur. Dokunmadan önce bak.</string>
+    <string name="coach_hint_title">Takıldın mı? Ampule dokun.</string>
+    <string name="coach_hint_body">Dışarı uçabilen bir oku yakar. İpucu bir yıldıza mal olur.</string>
     <string name="garden_label">Bahçe %1$d · %2$s</string>
     <string name="garden_endless_label">Sonsuz bahçe</string>
     <string name="garden_position">Bu bahçede %1$d / %2$d</string>

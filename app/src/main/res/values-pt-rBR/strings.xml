@@ -208,6 +208,12 @@
     <string name="coach_l1_body">Ela sai voando na direção em que aponta.</string>
     <string name="coach_blocked_title">Há algo no caminho.</string>
     <string name="coach_blocked_body">Libere primeiro a seta da frente. Uma batida custa um coração.</string>
+    <string name="coach_l1b_title">Boa! Tire todas as setas.</string>
+    <string name="coach_l1b_body">Cada seta que sai faz nascer uma flor na borda do tabuleiro.</string>
+    <string name="coach_hearts_title">Você tem três corações.</string>
+    <string name="coach_hearts_body">Tocar numa seta bloqueada custa um. Olhe antes de tocar.</string>
+    <string name="coach_hint_title">Travou? Toque na lâmpada.</string>
+    <string name="coach_hint_body">Ela acende uma seta que pode sair. Uma dica custa uma estrela.</string>
     <string name="garden_label">Jardim %1$d · %2$s</string>
     <string name="garden_endless_label">Jardim infinito</string>
     <string name="garden_position">%1$d de %2$d neste jardim</string>

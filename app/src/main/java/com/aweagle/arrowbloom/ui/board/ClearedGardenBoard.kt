@@ -16,8 +16,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.aweagle.arrowbloom.engine.ArrowState
 import com.aweagle.arrowbloom.engine.Board
-import com.aweagle.arrowbloom.engine.GridPos
-import com.aweagle.arrowbloom.ui.board.BoardPainter.drawBloom
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawRimBlooms
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawDots
 
 private val ClearedPanelGround = Color(0xFFF1F4FB)
@@ -33,8 +32,9 @@ fun ClearedGardenBoard(
     bloomRadius: Float = 0.36f,
     ground: Boolean = true,
 ) {
-    // The garden's own petal colour (read here: a CompositionLocal cannot be read inside the draw block).
-    val petal = LocalGardenTheme.current.petals.firstOrNull() ?: BoardRenderResources.DefaultPetal
+    // The garden's own petal colours (read here: a CompositionLocal cannot be read inside the draw block).
+    val petals = LocalGardenTheme.current.petals
+    val petal = petals.firstOrNull() ?: BoardRenderResources.DefaultPetal
     val boxMod = modifier
         .clearAndSetSemantics {}
         .then(
@@ -59,13 +59,14 @@ fun ClearedGardenBoard(
                         cols = board.cols,
                         rows = board.rows,
                         maxCellPx = BoardGeometry.MAX_CELL_DP.dp.toPx(),
+                        rimCells = BoardGeometry.RIM_CELLS,
                     )
                     val dotRadius = BoardGeometry.dotRadiusPx(cell, BoardGeometry.MAX_DOT_DP.dp.toPx())
                     val bloomRadPx = cell * bloomRadius
                     val resources = BoardRenderResources(bloomRadPx, petal)
+                    // Rim garden (10 Dec 2026): the cleared board is ringed with one flower per exit point.
                     val escapedArrows = board.arrows.values.filter { it.state == ArrowState.ESCAPED }
-                    val heads = if (escapedArrows.isNotEmpty()) escapedArrows.map { it.head } else board.arrows.values.map { it.head }
-                    val headSet = HashSet<GridPos>(heads.size).apply { addAll(heads) }
+                    val ring = escapedArrows.ifEmpty { board.arrows.values.toList() }
 
                     onDrawBehind {
                         drawDots(
@@ -74,20 +75,19 @@ fun ClearedGardenBoard(
                             ox = ox,
                             oy = oy,
                             dotRadiusPx = dotRadius,
-                            escapedHeads = headSet,
+                            escapedHeads = emptySet(),
                             quietCells = emptySet(),
                         )
-                        for (h in headSet) {
-                            drawBloom(
-                                cx = ox + (h.col + 0.5f) * cell,
-                                cy = oy + (h.row + 0.5f) * cell,
-                                cellPx = cell,
-                                baseRadiusPx = bloomRadPx,
-                                col = h.col,
-                                row = h.row,
-                                resources = resources,
-                            )
-                        }
+                        drawRimBlooms(
+                            escaped = ring,
+                            cols = board.cols,
+                            rows = board.rows,
+                            cellPx = cell,
+                            ox = ox,
+                            oy = oy,
+                            resources = resources,
+                            petals = petals,
+                        )
                     }
                 },
         ) {}

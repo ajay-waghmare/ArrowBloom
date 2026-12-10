@@ -298,6 +298,7 @@ object BoardPainter {
         resources: BoardRenderResources,
         scale: Float = 1f,
         alpha: Float = 1f,
+        petal: Color = resources.petal,
     ) {
         if (alpha <= 0.005f || scale <= 0.005f) return
         // Flat garden blossom (9 Dec 2026): five round petals in the garden's petal colour round a gold ring
@@ -308,12 +309,12 @@ object BoardPainter {
         val petalRadius = r * 0.46f
         // A hairline in a deeper tone of the petal keeps a pale petal visible on a board of the same tint.
         val edge = Stroke(width = (cellPx * 0.012f).coerceAtLeast(1f))
-        val edgeColor = lerp(resources.petal, Color(0xFF1D2A4D), 0.22f)
+        val edgeColor = lerp(petal, Color(0xFF1D2A4D), 0.22f)
         translate(left = cx, top = cy) {
             rotate(rotBase, pivot = Offset.Zero) {
                 for (i in 0 until 5) {
                     rotate(i * 72f, pivot = Offset.Zero) {
-                        drawCircle(color = resources.petal, radius = petalRadius, center = petalCenter, alpha = alpha)
+                        drawCircle(color = petal, radius = petalRadius, center = petalCenter, alpha = alpha)
                     }
                 }
                 for (i in 0 until 5) {
@@ -331,7 +332,7 @@ object BoardPainter {
                 for (i in 0 until 5) {
                     rotate(i * 72f, pivot = Offset.Zero) {
                         drawCircle(
-                            color = resources.petal,
+                            color = petal,
                             radius = petalRadius - edge.width,
                             center = petalCenter,
                             alpha = alpha,
@@ -456,5 +457,57 @@ object BoardPainter {
             center = center,
             style = Stroke(cellPx * 0.05f),
         )
+    }
+
+    /**
+     * Rim garden (10 Dec 2026): one blossom per exit point just outside the board edge, in the garden's
+     * petal colours (alternating along an edge). A point several arrows left through gets one bigger flower.
+     * [scaleOf] / [alphaOf] return a running animation value for an arrow id, or null when it has settled;
+     * the newest member's animation drives the group (a grown flower eases from its old size).
+     */
+    fun DrawScope.drawRimBlooms(
+        escaped: Collection<Arrow>,
+        cols: Int,
+        rows: Int,
+        cellPx: Float,
+        ox: Float,
+        oy: Float,
+        resources: BoardRenderResources,
+        petals: List<Color>,
+        scaleOf: (Int) -> Float? = { null },
+        alphaOf: (Int) -> Float? = { null },
+    ) {
+        val flowers = BoardGeometry.rimFlowers(escaped, cols, rows)
+        for (f in flowers) {
+            val full = BoardGeometry.rimScale(f.count)
+            val runningId = f.arrowIds.lastOrNull { scaleOf(it) != null || alphaOf(it) != null }
+            val anim = runningId?.let { scaleOf(it) }
+            val scale = when {
+                anim == null -> full
+                f.count == 1 -> anim
+                else -> {
+                    val before = BoardGeometry.rimScale(f.count - 1)
+                    before + (full - before) * anim.coerceAtLeast(0f)
+                }
+            }
+            val alpha = if (f.count == 1) runningId?.let { alphaOf(it) } ?: 1f else 1f
+            val petal = when {
+                petals.isEmpty() -> resources.petal
+                petals.size == 1 -> petals[0]
+                else -> petals[f.alt % 2]
+            }
+            drawBloom(
+                cx = ox + f.gx * cellPx,
+                cy = oy + f.gy * cellPx,
+                cellPx = cellPx,
+                baseRadiusPx = resources.radiusPx,
+                col = f.col,
+                row = f.row,
+                resources = resources,
+                scale = scale,
+                alpha = alpha,
+                petal = petal,
+            )
+        }
     }
 }

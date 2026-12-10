@@ -221,6 +221,12 @@
     <string name="coach_l1_body">It flies out the way it points.</string>
     <string name="coach_blocked_title">Something is in the way.</string>
     <string name="coach_blocked_body">Clear the arrow in front first. A bump costs a heart.</string>
+    <string name="coach_l1b_title">Nice! Clear every arrow.</string>
+    <string name="coach_l1b_body">Each arrow that flies out grows a flower on the board\'s edge.</string>
+    <string name="coach_hearts_title">You have three hearts.</string>
+    <string name="coach_hearts_body">Tapping a blocked arrow costs one. Look before you tap.</string>
+    <string name="coach_hint_title">Stuck? Tap the bulb.</string>
+    <string name="coach_hint_body">It lights an arrow that can fly out. A hint costs one star.</string>
     <string name="garden_label">Garden %1$d · %2$s</string>
     <string name="garden_endless_label">Endless garden</string>
     <string name="garden_position">%1$d of %2$d in this garden</string>

@@ -213,6 +213,7 @@ fun GameScreen(state: GameUiState, vm: GameViewModel) {
                                 blockedEvent = state.blockedEvent,
                                 hintArrowId = state.hintArrowId,
                                 guidedArrowId = state.guidedArrowId,
+                                guideHandArrowId = state.guideHandArrowId,
                                 tapMarker = state.coachTapMarker,
                                 showGrid = state.showGrid,
                                 contentDescription = stringResource(

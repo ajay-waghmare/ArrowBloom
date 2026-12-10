@@ -59,6 +59,7 @@ import com.aweagle.arrowbloom.monetize.PlayBillingHost
 import com.aweagle.arrowbloom.monetize.StorePack
 import com.aweagle.arrowbloom.ui.components.bumpDurationMs
 import com.aweagle.arrowbloom.ui.home.CoachRules
+import com.aweagle.arrowbloom.ui.home.CoachTarget
 import com.aweagle.arrowbloom.ui.home.CoachUi
 import com.aweagle.arrowbloom.ui.home.HeroBoardController
 import com.aweagle.arrowbloom.ui.home.HeroTapOutcome
@@ -169,6 +170,8 @@ data class GameUiState(
     val tutorial: Boolean = false,
     val hasCoachZone: Boolean = false,
     val guidedArrowId: Int? = null,
+    /** FTU guide: the arrow the Level 1 hand is tapping (first escapes only), or null. */
+    val guideHandArrowId: Int? = null,
     val heartGlow: HeartGlow? = null,
     val idleGlow: Boolean = false,
     val reveal: HomeReveal = HomeReveal.of(0, 0),
@@ -610,7 +613,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             engine?.board?.getArrowById(id)?.body?.let { body -> body[body.size / 2] }
         }
         coachSeq++
-        val coach = CoachRules.initialCoach(runMode, lvl, prefs.coached, coachSeq)
+        val coach = CoachRules.initialCoach(
+            runMode,
+            lvl,
+            prefs.coached,
+            coachSeq,
+            heartsTaught = prefs.heartsTaught,
+            hintTaught = prefs.hintTaught,
+        )
+        // FTU guide: the hearts and hint tips show once, even if the board is left early.
+        when (coach?.target) {
+            CoachTarget.HEARTS -> prefs.heartsTaught = true
+            CoachTarget.HINT -> prefs.hintTaught = true
+            else -> Unit
+        }
         val failKey = MercyHintRules.keyFor(runMode, lvl, dDate)
         val mercyReady = MercyHintRules.isArmed(failKey, prefs.failKey, prefs.failCount)
         _uiState.update {
@@ -627,10 +643,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 failPraise = null,
                 showHintOfferDialog = false,
                 coach = coach,
-                coachTapMarker = coachTapMarker,
+                // The FTU hand replaces the static tap marker while it shows.
+                coachTapMarker = if (CoachRules.showsHand(coach, 0)) null else coachTapMarker,
                 tutorial = coach != null,
                 hasCoachZone = GameZonesRules.nextCoachZoneState(false, coach != null),
                 guidedArrowId = guided,
+                guideHandArrowId = if (CoachRules.showsHand(coach, 0)) guided else null,
                 heartGlow = null,
                 idleGlow = false,
             )
@@ -739,8 +757,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         bumpQuestProgress(QuestType.REACH_COMBO, result.combo, add = false)
 
         val guided = if (_uiState.value.guidedArrowId != null && e.remainingArrowsCount > 0) e.getHintArrowId() else null
-        val nextCoach = CoachRules.onEscape()
+        val escapedSoFar = e.totalArrowsCount - e.remainingArrowsCount
+        val currentCoach = _uiState.value.coach
+        val nextCoach = CoachRules.onEscape(currentCoach, escapedSoFar, if (currentCoach != null) ++coachSeq else coachSeq)
         if (nextCoach == null) coachHideJob?.cancel()
+        val hand = if (CoachRules.showsHand(nextCoach, escapedSoFar) && !result.isLevelCompleted) guided else null
         _uiState.update {
             gameState(it).copy(
                 escapeEvent = EscapeEvent(seq, result.arrow, result.combo),
@@ -748,6 +769,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 coach = nextCoach,
                 coachTapMarker = null,
                 guidedArrowId = guided,
+                guideHandArrowId = hand,
             )
         }
         val nowMs = SystemClock.elapsedRealtime()
@@ -821,6 +843,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 coach = updatedCoach,
                 hasCoachZone = GameZonesRules.nextCoachZoneState(it.hasCoachZone, updatedCoach != null),
                 hintArrowId = null,
+                // FTU guide: the hand stops once the blocked lesson takes over the coach zone.
+                guideHandArrowId = if (updatedCoach?.target == CoachTarget.ARROW) it.guideHandArrowId else null,
             )
         }
         if (result.isFailed) {
@@ -1127,6 +1151,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 tutorial = false,
                 hasCoachZone = false,
                 guidedArrowId = null,
+                guideHandArrowId = null,
                 idleGlow = false,
                 hintArrowId = null,
             )
@@ -1166,6 +1191,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val e = engine ?: return
         if (_uiState.value.outcome != null || _uiState.value.failed) return
         val wasIdleGlowing = _uiState.value.idleGlow
+        if (_uiState.value.coach?.target == CoachTarget.HINT) {
+            _uiState.update { it.copy(coach = CoachRules.onHintUsed(it.coach)) }
+        }
         onGameInteraction()
         if (_uiState.value.mercyHintReady) {
             applyHint(e, fromBank = false, afterIdleGlow = wasIdleGlowing, isMercyFree = true)

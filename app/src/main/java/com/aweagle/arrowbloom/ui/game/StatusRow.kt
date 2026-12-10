@@ -3,6 +3,13 @@ package com.aweagle.arrowbloom.ui.game
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
+import com.aweagle.arrowbloom.ui.home.CoachTarget
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -125,7 +132,9 @@ fun StatusRow(
                 breakingIndex = breakIdx,
                 glowFrom = state.heartGlow?.from ?: -1,
                 glowSeq = state.heartGlow?.seq ?: 0L,
-                modifier = Modifier.statusDebugLongPress(onDebugWrongTap),
+                modifier = Modifier
+                    .statusDebugLongPress(onDebugWrongTap)
+                    .coachPulse(state.coach?.target == CoachTarget.HEARTS),
             )
         }
 
@@ -194,7 +203,9 @@ fun StatusRowLeftAligned(
             breakingIndex = breakIdx,
             glowFrom = state.heartGlow?.from ?: -1,
             glowSeq = state.heartGlow?.seq ?: 0L,
-            modifier = Modifier.statusDebugLongPress(onDebugWrongTap),
+            modifier = Modifier
+                .statusDebugLongPress(onDebugWrongTap)
+                .coachPulse(state.coach?.target == CoachTarget.HEARTS),
         )
         ArrowsLeftChip(
             remainingArrows = state.remainingArrows,
@@ -328,3 +339,20 @@ private fun ChainStatusChip(
 
 private fun Modifier.statusDebugLongPress(action: () -> Unit): Modifier =
     if (BuildConfig.DEBUG) pointerInput(Unit) { detectTapGestures(onLongPress = { action() }) } else this
+
+/** FTU guide (10 Dec 2026): a gentle pulse on what a coach tip points at; none under Reduce motion. */
+@Composable
+private fun Modifier.coachPulse(active: Boolean): Modifier {
+    if (!active || LocalComfort.current.reduceMotion) return this
+    val transition = rememberInfiniteTransition(label = "coachPulse")
+    val scale by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "coachPulseScale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}

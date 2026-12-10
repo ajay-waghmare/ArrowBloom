@@ -200,6 +200,12 @@
     <string name="coach_l1_body">向いている方向へ外に飛び出します。</string>
     <string name="coach_blocked_title">前に何かあります。</string>
     <string name="coach_blocked_body">先の矢印から片付けましょう。ぶつかるとハートが減ります。</string>
+    <string name="coach_l1b_title">いいね！矢印をすべて消そう。</string>
+    <string name="coach_l1b_body">飛び出した矢印ごとに、盤の縁に花が咲きます。</string>
+    <string name="coach_hearts_title">ハートは3つです。</string>
+    <string name="coach_hearts_body">ふさがれた矢印をタップすると1つ減ります。よく見てからタップ。</string>
+    <string name="coach_hint_title">迷ったら電球をタップ。</string>
+    <string name="coach_hint_body">飛び出せる矢印が光ります。ヒントを使うと星が1つ減ります。</string>
     <string name="garden_label">ガーデン %1$d · %2$s</string>
     <string name="garden_endless_label">エンドレスガーデン</string>
     <string name="garden_position">このガーデンの %1$d / %2$d</string>

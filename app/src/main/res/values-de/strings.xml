@@ -204,6 +204,12 @@
     <string name="coach_l1_body">Er fliegt in die Richtung, in die er zeigt.</string>
     <string name="coach_blocked_title">Etwas steht im Weg.</string>
     <string name="coach_blocked_body">Räume zuerst den Pfeil davor weg. Ein Stoß kostet ein Herz.</string>
+    <string name="coach_l1b_title">Super! Räum alle Pfeile ab.</string>
+    <string name="coach_l1b_body">Jeder Pfeil, der hinausfliegt, lässt am Rand eine Blume wachsen.</string>
+    <string name="coach_hearts_title">Du hast drei Herzen.</string>
+    <string name="coach_hearts_body">Ein blockierter Pfeil kostet eins. Erst schauen, dann tippen.</string>
+    <string name="coach_hint_title">Festgefahren? Tippe auf die Glühbirne.</string>
+    <string name="coach_hint_body">Sie zeigt einen Pfeil, der hinausfliegen kann. Ein Tipp kostet einen Stern.</string>
     <string name="garden_label">Garten %1$d · %2$s</string>
     <string name="garden_endless_label">Endloser Garten</string>
     <string name="garden_position">%1$d von %2$d in diesem Garten</string>

@@ -44,6 +44,72 @@ object BoardGeometry {
     fun bloomRotation(col: Int, row: Int): Int =
         ((col * 29 + row * 47) % 72 + 72) % 72
 
+    // ----- Rim garden (Ajay picked option 3 of the flower options sheet, 10 Dec 2026) -----
+    // The board stays clean: an escaped arrow leaves no flower in its cell. A blossom grows on the board's
+    // rim, just outside the edge where the arrow flew out; several exits through one point make one bigger
+    // flower; a cleared board is ringed with flowers.
+
+    /** Room kept round the board, in cells, for the rim flowers (centre offset + largest flower radius). */
+    const val RIM_CELLS = 0.5f
+
+    /** How far outside the grid edge a rim flower's centre sits, in cells. */
+    const val RIM_OFFSET_CELLS = 0.12f
+
+    /** Largest size step for a flower that several arrows share: 0.30 × 1.25 + 0.12 stays inside [RIM_CELLS]. */
+    const val RIM_MAX_SCALE = 1.25f
+
+    /** Grid coordinates (in cells, outside `0..cols` / `0..rows`) of the rim flower for an exit from [head]. */
+    fun rimPoint(head: GridPos, dir: Direction, cols: Int, rows: Int): Pair<Float, Float> {
+        val (ex, ey) = sightlineEnd(head, dir, cols, rows)
+        return (ex + dir.dCol * RIM_OFFSET_CELLS) to (ey + dir.dRow * RIM_OFFSET_CELLS)
+    }
+
+    /** Size multiplier for a rim flower that [count] arrows flew out through: 1, 1.15, then 1.25. */
+    fun rimScale(count: Int): Float = when {
+        count <= 1 -> 1f
+        count == 2 -> 1.15f
+        else -> RIM_MAX_SCALE
+    }
+
+    /**
+     * One rim flower: grid centre ([gx], [gy]), how many arrows left through it, their ids, and the
+     * head cell of the first one (for the petal rotation). [alt] alternates the petal colour along an edge.
+     */
+    data class RimFlower(
+        val gx: Float,
+        val gy: Float,
+        val count: Int,
+        val arrowIds: List<Int>,
+        val col: Int,
+        val row: Int,
+        val alt: Int,
+    )
+
+    /** Groups [escaped] arrows by their exit point: one [RimFlower] per point, in a stable order. */
+    fun rimFlowers(escaped: Collection<Arrow>, cols: Int, rows: Int): List<RimFlower> {
+        if (escaped.isEmpty()) return emptyList()
+        val groups = LinkedHashMap<Long, MutableList<Arrow>>()
+        for (a in escaped.sortedBy { it.id }) {
+            val lane = if (a.direction == Direction.LEFT || a.direction == Direction.RIGHT) a.head.row else a.head.col
+            val key = a.direction.ordinal.toLong() * 1_000_000L + lane
+            groups.getOrPut(key) { ArrayList(2) }.add(a)
+        }
+        return groups.values.map { members ->
+            val first = members.first()
+            val (gx, gy) = rimPoint(first.head, first.direction, cols, rows)
+            val lane = if (first.direction == Direction.LEFT || first.direction == Direction.RIGHT) first.head.row else first.head.col
+            RimFlower(
+                gx = gx,
+                gy = gy,
+                count = members.size,
+                arrowIds = members.map { it.id },
+                col = first.head.col,
+                row = first.head.row,
+                alt = (lane + first.direction.ordinal) % 2,
+            )
+        }
+    }
+
     /** Grid endpoint along [dir] straight to the board boundary edge (`0..cols`, `0..rows`). */
     fun sightlineEnd(head: GridPos, dir: Direction, cols: Int, rows: Int): Pair<Float, Float> {
         val x = when (dir) {
@@ -91,17 +157,23 @@ object BoardGeometry {
         )
     }
 
-    /** Pre-compute cell size + origin centering the [cols]×[rows] board in [width]×[height]. */
+    /**
+     * Pre-compute cell size + origin centering the [cols]×[rows] board in [width]×[height], keeping
+     * [rimCells] cells free on every side (the rim garden; 0 for none). Drawing and hit-testing must pass
+     * the same [rimCells] so a tap lands on the arrow that is drawn.
+     */
     fun boardOriginAndCell(
         width: Float,
         height: Float,
         cols: Int,
         rows: Int,
         maxCellPx: Float,
+        rimCells: Float = 0f,
     ): Triple<Float, Float, Float> {
         val safeCols = cols.coerceAtLeast(1)
         val safeRows = rows.coerceAtLeast(1)
-        val cell = min(min(width / safeCols, height / safeRows), maxCellPx)
+        val rim = rimCells.coerceAtLeast(0f) * 2f
+        val cell = min(min(width / (safeCols + rim), height / (safeRows + rim)), maxCellPx)
         val ox = (width - safeCols * cell) / 2f
         val oy = (height - safeRows * cell) / 2f
         return Triple(cell, ox, oy)

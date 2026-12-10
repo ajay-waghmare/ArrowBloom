@@ -208,6 +208,12 @@
     <string name="coach_l1_body">Sale volando en la dirección que apunta.</string>
     <string name="coach_blocked_title">Hay algo en el camino.</string>
     <string name="coach_blocked_body">Despeja primero la flecha de delante. Un choque cuesta un corazón.</string>
+    <string name="coach_l1b_title">¡Bien! Despeja todas las flechas.</string>
+    <string name="coach_l1b_body">Cada flecha que sale hace crecer una flor en el borde del tablero.</string>
+    <string name="coach_hearts_title">Tienes tres corazones.</string>
+    <string name="coach_hearts_body">Tocar una flecha bloqueada cuesta uno. Mira antes de tocar.</string>
+    <string name="coach_hint_title">¿Atascado? Toca la bombilla.</string>
+    <string name="coach_hint_body">Ilumina una flecha que puede salir. Una pista cuesta una estrella.</string>
     <string name="garden_label">Jardín %1$d · %2$s</string>
     <string name="garden_endless_label">Jardín infinito</string>
     <string name="garden_position">%1$d de %2$d en este jardín</string>

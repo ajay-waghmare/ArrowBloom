@@ -16,7 +16,7 @@ import com.aweagle.arrowbloom.cosmetics.ArrowStyles
 import com.aweagle.arrowbloom.engine.ArrowState
 import com.aweagle.arrowbloom.engine.Board
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawArrowRest
-import com.aweagle.arrowbloom.ui.board.BoardPainter.drawBloom
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawRimBlooms
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawDots
 import com.aweagle.arrowbloom.ui.theme.GardenPalette
 import kotlin.math.roundToInt
@@ -53,6 +53,7 @@ fun BoardPreview(
                         cols = board.cols,
                         rows = board.rows,
                         maxCellPx = BoardGeometry.MAX_CELL_DP.dp.toPx(),
+                        rimCells = BoardGeometry.RIM_CELLS,
                     )
                     val ox = insetPx + innerOx
                     val oy = insetPx + innerOy
@@ -64,23 +65,18 @@ fun BoardPreview(
                     val bloomRadPx = cell * BoardGeometry.BLOOM_RADIUS_CELL
                     val resources = BoardRenderResources(bloomRadPx, palette.petals.firstOrNull() ?: BoardRenderResources.DefaultPetal)
 
-                    val escapedHeads = HashSet<com.aweagle.arrowbloom.engine.GridPos>()
-                    for (a in board.arrows.values) {
-                        if (a.state == ArrowState.ESCAPED) escapedHeads.add(a.head)
-                    }
-                    drawDots(board, cell, ox, oy, dotRadius, escapedHeads, emptySet())
-
-                    for (pos in escapedHeads) {
-                        drawBloom(
-                            cx = ox + (pos.col + 0.5f) * cell,
-                            cy = oy + (pos.row + 0.5f) * cell,
-                            cellPx = cell,
-                            baseRadiusPx = bloomRadPx,
-                            col = pos.col,
-                            row = pos.row,
-                            resources = resources,
-                        )
-                    }
+                    // Rim garden (10 Dec 2026): vacated cells keep their dot; flowers sit on the rim.
+                    drawDots(board, cell, ox, oy, dotRadius, emptySet(), emptySet())
+                    drawRimBlooms(
+                        escaped = board.arrows.values.filter { it.state == ArrowState.ESCAPED },
+                        cols = board.cols,
+                        rows = board.rows,
+                        cellPx = cell,
+                        ox = ox,
+                        oy = oy,
+                        resources = resources,
+                        petals = palette.petals,
+                    )
 
                     val linePath = Path()
                     val headPath = Path()

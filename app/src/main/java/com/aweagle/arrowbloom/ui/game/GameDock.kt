@@ -27,6 +27,7 @@ import com.aweagle.arrowbloom.R
 import com.aweagle.arrowbloom.ui.GameUiState
 import com.aweagle.arrowbloom.ui.GameViewModel
 import com.aweagle.arrowbloom.ui.design.LocalComfort
+import com.aweagle.arrowbloom.ui.home.CoachTarget
 import com.aweagle.arrowbloom.ui.design.RoundAction
 
 @Composable
@@ -48,9 +49,11 @@ fun GameDock(
         res.getQuantityString(R.plurals.a11y_hint_button, totalHints, totalHints)
     }
     val freeBadge = if (state.mercyHintReady) stringResource(R.string.hint_free_badge) else null
-    val hintGlowing = state.hintArrowId != null || state.idleGlow || state.mercyHintReady
+    // FTU guide: the Level 3 hint tip makes the bulb glow and pulse like the idle nudge.
+    val hintTip = state.coach?.target == CoachTarget.HINT
+    val hintGlowing = state.hintArrowId != null || state.idleGlow || state.mercyHintReady || hintTip
 
-    val pulseScale = if (state.idleGlow && !reduceMotion) {
+    val pulseScale = if ((state.idleGlow || hintTip) && !reduceMotion) {
         val transition = rememberInfiniteTransition(label = "idleHintPulse")
         val s by transition.animateFloat(
             initialValue = 1f,

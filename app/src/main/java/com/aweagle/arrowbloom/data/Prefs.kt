@@ -320,6 +320,16 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean(KEY_BLOCKED_TAUGHT, false)
         set(value) = sp.edit { putBoolean(KEY_BLOCKED_TAUGHT, value) }
 
+    /** FTU guide (10 Dec 2026): the Level 2 hearts tip has been shown once. */
+    var heartsTaught: Boolean
+        get() = sp.getBoolean(KEY_FTU_HEARTS_TAUGHT, false)
+        set(value) = sp.edit { putBoolean(KEY_FTU_HEARTS_TAUGHT, value) }
+
+    /** FTU guide (10 Dec 2026): the Level 3 hint-bulb tip has been shown once. */
+    var hintTaught: Boolean
+        get() = sp.getBoolean(KEY_FTU_HINT_TAUGHT, false)
+        set(value) = sp.edit { putBoolean(KEY_FTU_HINT_TAUGHT, value) }
+
     var tabsRevealedSeen: Boolean
         get() = sp.getBoolean(KEY_TABS_REVEALED_SEEN, false)
         set(value) = sp.edit { putBoolean(KEY_TABS_REVEALED_SEEN, value) }
@@ -463,5 +473,7 @@ class Prefs internal constructor(private val sp: SharedPreferences) {
         private const val KEY_QUEST_NOTIFIED_MASK = "quest_notified_mask"
         private const val KEY_FAIL_KEY = "fail_key"
         private const val KEY_FAIL_COUNT = "fail_count"
+        private const val KEY_FTU_HEARTS_TAUGHT = "ftu_hearts_taught"
+        private const val KEY_FTU_HINT_TAUGHT = "ftu_hint_taught"
     }
 }

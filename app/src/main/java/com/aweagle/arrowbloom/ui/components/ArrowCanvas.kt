@@ -38,6 +38,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
@@ -66,9 +72,9 @@ import com.aweagle.arrowbloom.ui.board.BoardGeometry
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawArrowPressed
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawArrowRest
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawBlockedTrace
-import com.aweagle.arrowbloom.ui.board.BoardPainter.drawBloom
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawDots
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawHint
+import com.aweagle.arrowbloom.ui.board.BoardPainter.drawRimBlooms
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawRipple
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawSightline
 import com.aweagle.arrowbloom.ui.board.BoardPainter.drawTapMarker
@@ -167,6 +173,7 @@ fun ArrowCanvas(
     blockedEvent: BlockedEvent?,
     hintArrowId: Int?,
     guidedArrowId: Int? = null,
+    guideHandArrowId: Int? = null,
     showGrid: Boolean,
     contentDescription: String,
     onArrowTapped: (Int) -> Unit,
@@ -215,7 +222,6 @@ fun ArrowCanvas(
         val ev = escapeEvent ?: return@LaunchedEffect
         val a = ev.arrow
         val ray = CollisionDetector.rayLength(a.head, a.direction, board.rows, board.cols)
-        val bodyLen = (a.body.size - 1).coerceAtLeast(1)
 
         if (reduceMotion) {
             val (tx, ty) = buildTrackArrays(a, 1)
@@ -270,10 +276,9 @@ fun ArrowCanvas(
                 }
             }
 
-            // Bloom springs open when the tail leaves the head cell.
+            // Rim garden: the flower springs open on the rim as the head crosses the edge (with the petal puff).
             scope.launch {
-                val tailFrac = (bodyLen / reach).coerceIn(0f, 0.8f)
-                delay((duration * sqrt(tailFrac) * 0.9f).toLong())
+                delay((duration * sqrt(((ray + 0.5f) / reach).coerceIn(0f, 1f))).toLong())
                 scaleAnim.animateTo(1.08f, spring(dampingRatio = 0.55f, stiffness = 460f))
                 scaleAnim.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 420f))
                 if (!cascadeRunning) {
@@ -316,7 +321,7 @@ fun ArrowCanvas(
                         val sc = bloomScales.getOrPut(escArrow.id) { Animatable(1f) }
                         launch {
                             delay(idx * 25L)
-                            sc.animateTo(1.30f, tween(130, easing = FastOutSlowInEasing))
+                            sc.animateTo(1.18f, tween(130, easing = FastOutSlowInEasing))
                             sc.animateTo(1f, tween(130, easing = FastOutSlowInEasing))
                         }
                     }
@@ -411,6 +416,19 @@ fun ArrowCanvas(
     val hintPulseAlpha = if (activeBeaconId != null && !reduceMotion) 0.70f + 0.30f * hintRaw else 1f
     val tapMarkerScale = if (tapMarker != null && !reduceMotion) tapRaw else 1f
 
+    // FTU guide (10 Dec 2026): a hand that taps the next arrow during Level 1's first moves. It animates
+    // only while it shows; with Reduce motion it rests on the arrow without moving.
+    val handPainter = rememberVectorPainter(Icons.Filled.TouchApp)
+    val handT = remember { Animatable(0f) }
+    LaunchedEffect(guideHandArrowId, reduceMotion) {
+        handT.snapTo(0f)
+        if (guideHandArrowId == null || reduceMotion) return@LaunchedEffect
+        while (true) {
+            handT.animateTo(1f, tween(1200, easing = LinearEasing))
+            handT.snapTo(0f)
+        }
+    }
+
     Box(modifier = modifier.clipToBounds()) {
         Canvas(
             modifier = Modifier
@@ -431,6 +449,7 @@ fun ArrowCanvas(
                             cols = board.cols,
                             rows = board.rows,
                             maxCellPx = maxCellPx,
+                            rimCells = BoardGeometry.RIM_CELLS,
                         )
                         val gx = (boardPos.x - ox) / cell
                         val gy = (boardPos.y - oy) / cell
@@ -467,6 +486,7 @@ fun ArrowCanvas(
                                         cols = board.cols,
                                         rows = board.rows,
                                         maxCellPx = maxCellPx,
+                                        rimCells = BoardGeometry.RIM_CELLS,
                                     )
                                     hoveredArrowId = BoardGeometry.nearestArrow(
                                         board,
@@ -486,6 +506,7 @@ fun ArrowCanvas(
                         cols = board.cols,
                         rows = board.rows,
                         maxCellPx = maxCellPx,
+                        rimCells = BoardGeometry.RIM_CELLS,
                     )
                     val stroke = BoardGeometry.strokeWidthPx(cell, BoardGeometry.MAX_STROKE_DP.dp.toPx())
                     val bodyStroke = stroke * arrowStyle.strokeScale
@@ -517,12 +538,11 @@ fun ArrowCanvas(
                     val cachedArrows = ArrayList<CachedArrowPaths>(board.arrows.size)
                     val cachedById = HashMap<Int, CachedArrowPaths>(board.arrows.size)
                     val escapedArrows = ArrayList<Arrow>()
-                    val escapedHeadSet = HashSet<GridPos>()
 
                     for (a in board.arrows.values) {
                         if (a.state == ArrowState.ESCAPED) {
+                            // Rim garden: the cell gets its dot back; the flower grows on the rim.
                             escapedArrows.add(a)
-                            escapedHeadSet.add(a.head)
                         } else {
                             val lp = Path()
                             val hp = Path()
@@ -584,7 +604,7 @@ fun ArrowCanvas(
                                 ox = ox,
                                 oy = oy,
                                 dotRadiusPx = dotRadius,
-                                escapedHeads = escapedHeadSet,
+                                escapedHeads = emptySet(),
                                 quietCells = quietCells,
                                 alpha = dotsAlpha.value,
                             )
@@ -606,22 +626,19 @@ fun ArrowCanvas(
                                 )
                             }
 
-                            // 3. Persistent blooms on escaped head cells.
-                            for (ea in escapedArrows) {
-                                val sc = bloomScales[ea.id]?.value ?: 1f
-                                val al = bloomAlphas[ea.id]?.value ?: 1f
-                                drawBloom(
-                                    cx = ox + (ea.head.col + 0.5f) * cell,
-                                    cy = oy + (ea.head.row + 0.5f) * cell,
-                                    cellPx = cell,
-                                    baseRadiusPx = bloomRadPx,
-                                    col = ea.head.col,
-                                    row = ea.head.row,
-                                    resources = resources,
-                                    scale = sc,
-                                    alpha = al,
-                                )
-                            }
+                            // 3. Rim garden (10 Dec 2026): a blossom just outside the edge where each arrow left.
+                            drawRimBlooms(
+                                escaped = escapedArrows,
+                                cols = board.cols,
+                                rows = board.rows,
+                                cellPx = cell,
+                                ox = ox,
+                                oy = oy,
+                                resources = resources,
+                                petals = palette.petals,
+                                scaleOf = { id -> bloomScales[id]?.value },
+                                alphaOf = { id -> bloomAlphas[id]?.value },
+                            )
 
                             // 4. Resting arrows (0 allocation via cached paths).
                             for (cap in cachedArrows) {
@@ -753,6 +770,41 @@ fun ArrowCanvas(
                             // 10. Optional Day-0 Hero tap marker (S4).
                             if (tapMarker != null) {
                                 drawTapMarker(tapMarker, cell, ox, oy, palette.accent, tapMarkerScale)
+                            }
+
+                            // 11. FTU guide: a hand tapping the next arrow's head (Level 1, first moves).
+                            val handArrow = guideHandArrowId?.let { board.getArrowById(it) }
+                            if (handArrow != null && handArrow.state != ArrowState.ESCAPED && !flights.containsKey(handArrow.id)) {
+                                val t = handT.value
+                                // One tap a cycle: press (0-0.25), hold, lift (0.45-0.7), rest; still when reduced.
+                                val press = when {
+                                    reduceMotion -> 1f
+                                    t < 0.25f -> t / 0.25f
+                                    t < 0.45f -> 1f
+                                    t < 0.7f -> 1f - (t - 0.45f) / 0.25f
+                                    else -> 0f
+                                }
+                                val tip = Offset(ox + (handArrow.head.col + 0.5f) * cell, oy + (handArrow.head.row + 0.5f) * cell)
+                                val s = maxOf(cell * 1.25f, 34.dp.toPx())
+                                val lift = (1f - press) * s * 0.18f
+                                if (press > 0f) {
+                                    drawCircle(
+                                        color = palette.accent.copy(alpha = 0.40f * press),
+                                        radius = cell * (0.20f + 0.20f * press),
+                                        center = tip,
+                                        style = Stroke(cell * 0.06f),
+                                    )
+                                }
+                                // TouchApp's fingertip sits about 42% across and 6% down its box; a white copy
+                                // behind the ink one keeps the hand readable over arrows.
+                                val left = tip.x - s * 0.42f + lift * 0.4f
+                                val top = tip.y - s * 0.06f + lift
+                                translate(left = left - s * 0.05f, top = top - s * 0.05f) {
+                                    with(handPainter) { draw(Size(s * 1.10f, s * 1.10f), colorFilter = ColorFilter.tint(Color.White)) }
+                                }
+                                translate(left = left, top = top) {
+                                    with(handPainter) { draw(Size(s, s), colorFilter = ColorFilter.tint(palette.ink)) }
+                                }
                             }
                         }
                     }
